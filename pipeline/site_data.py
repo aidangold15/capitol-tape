@@ -64,6 +64,11 @@ def logo_ok(ticker, cache):
 def main(check_logos=True):
     trades = [t for t in json.loads((SRC / "trades.json").read_text()) if t.get("traded") and t.get("disclosed")]
     members = json.loads((SRC / "members.json").read_text())
+    from pipeline.members import Directory
+    d = Directory()
+    for bio, m in members.items():   # refresh display names without re-reading every filing
+        if bio in d.by_id:
+            m["name"] = d.short_name(bio)
     today = date.today()
     trades.sort(key=lambda t: (t["disclosed"], t["id"]), reverse=True)
     if OUT.exists():

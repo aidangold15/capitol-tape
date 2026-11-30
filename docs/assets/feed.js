@@ -8,6 +8,7 @@
 
   // ---- stat cards (last 30 days) ----
   const trades = D.trades.filter(C.isTrade);
+  if (D.meta && D.meta.chambers) { const lede = $('.lede'); if (lede && D.meta.chambers.length === 1) lede.textContent = `Every trade members of the ${D.meta.chambers[0]} have publicly disclosed since 2020, newest first. Click a filing to see each trade in it. Senate trades are coming next.`; }
   const in30 = trades.filter((t) => C.ago(t.disclosed) < 30);
   const prev = trades.filter((t) => C.ago(t.disclosed) >= 30 && C.ago(t.disclosed) < 60).length;
   const buys = in30.filter((t) => t.type === 'Buy').length, sells = in30.filter((t) => t.type === 'Sell').length;
@@ -24,8 +25,9 @@
 
   // ---- filters ----
   const sel = (id, opts, val) => `<label class="sel"><span class="sr">${id}</span><select id="f-${id}">${opts.map(([v, l]) => `<option value="${v}"${String(v) === String(val) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const oneChamber = D.meta && D.meta.chambers && D.meta.chambers.length === 1;
   $('#filters').innerHTML =
-    sel('chamber', [['all', 'House & Senate'], ['House', 'House only'], ['Senate', 'Senate only']], st.chamber) +
+    (oneChamber ? '' : sel('chamber', [['all', 'House & Senate'], ['House', 'House only'], ['Senate', 'Senate only']], st.chamber)) +
     sel('party', [['all', 'All parties'], ['D', 'Democrats'], ['R', 'Republicans'], ['I', 'Independents']], st.party) +
     sel('side', [['all', 'Buys & sells'], ['Buy', 'Buys only'], ['Sell', 'Sells only']], st.side) +
     sel('asset', [['stocks', 'Stocks only'], ['all', 'All assets'], ['Option', 'Options'], ['Fund', 'Funds'], ['Bond', 'Bonds'], ['Crypto', 'Crypto']], st.asset) +
@@ -33,6 +35,7 @@
     sel('period', [[30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last 12 months']], st.period) +
     '';
   for (const k of ['chamber', 'party', 'side', 'asset', 'min', 'period']) {
+    if (!$('#f-' + k)) continue;
     $('#f-' + k).addEventListener('change', (e) => { st[k] = ['min', 'period'].includes(k) ? +e.target.value : e.target.value; st.shown = 25; render(); });
   }
   $('#q').addEventListener('input', (e) => { st.q = e.target.value.trim().toLowerCase(); st.shown = 25; render(); });

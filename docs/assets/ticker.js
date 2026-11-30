@@ -10,7 +10,7 @@
   const tk = TK;
   const all = D.trades.filter((t) => t.ticker === tk);
   const ref = all[0] || { ticker: tk, company: tk };
-  const short = ref.company.replace(/ (Inc|Corp|Co|Corporation|Holdings|Platforms|Technologies|Group|Wholesale)\b.*$/, '');
+  const short = ref.company.replace(/,?\s+(Inc|Corp|Co|Corporation|Company|Holdings|Platforms|Technologies|Group|Ltd|plc|Wholesale|Class [A-C])\b.*$/i, '').replace(/[,.\s]+$/, '') || ref.company;
   document.title = `${short} (${tk}) · Capitol Tape (mockup)`;
 
   $('#chips').innerHTML = '<span class="c3" style="align-self:center;margin-right:4px;font-size:14px">Most traded:</span>' + popular.map((p) => `<a class="chip ${p === tk ? 'on' : ''}" href="ticker.html?t=${p}">${C.logo(p, 24)}<span class="tk" style="font-size:13px">${p}</span></a>`).join('');

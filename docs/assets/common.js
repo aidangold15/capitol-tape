@@ -206,14 +206,15 @@
   function daysChart(box, trades, whoText) {
     trades = trades.filter((t) => t.days != null);
     const bins = [[0, 9, '0–9'], [10, 19, '10–19'], [20, 29, '20–29'], [30, 39, '30–39'], [40, 45, '40–45'], [46, 60, '46–60'], [61, 90, '61–90'], [91, 9999, '91+']].map(([a, b, l]) => ({ a, b, l, n: trades.filter((t) => t.days >= a && t.days <= b).length }));
-    const W = Math.max(280, box.clientWidth), H = 236, L = 34, B = 46, T = 26;
+    const W = Math.max(280, box.clientWidth), H = 236, L = 44, B = 46, T = 26;
     const max = Math.max(1, ...bins.map((b) => b.n));
-    const stepY = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : 10;
+    const raw = max / 5, mag = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+    const stepY = Math.max(1, [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= raw));
     const top = Math.ceil(max / stepY) * stepY;
     const y = (v) => T + (H - T - B) * (1 - v / top);
     const bw = (W - L) / bins.length;
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="How many days trades took to be reported">`;
-    for (let v = 0; v <= top; v += stepY) svg += `<line class="grid-l" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="tn" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    for (let v = 0; v <= top; v += stepY) svg += `<line class="grid-l" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="tn" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString('en-US')}</text>`;
     svg += `<text x="0" y="12">Trades</text>`;
     bins.forEach((b, i) => {
       const col = b.a > 45 ? 'var(--brass)' : b.a >= 40 ? 'var(--amber)' : 'var(--neutral)';

@@ -78,6 +78,12 @@ class Directory:
             return seat.pop(), "district+first-initial"
         return None, f"no match ({len(cands)} reps in {st} then)"
 
+    def short_name(self, bio):
+        """Everyday name for display: nickname or first name + last name (+ Jr./III), e.g. "Chuck Fleischmann"."""
+        n = self.by_id[bio]["name"]
+        out = f"{n.get('nickname') or n['first']} {n['last']}"
+        return out + (f" {n['suffix']}" if n.get("suffix") else "")
+
     def record(self, bio):
         p = self.by_id[bio]
         terms = [t for t in p["terms"] if t["type"] in ("rep", "sen")]
@@ -92,7 +98,8 @@ class Directory:
                 comm.append({"name": self.committee_names[cid], "subs": subs[:2]})
         return {
             "id": bio,
-            "name": n.get("official_full") or f"{n.get('nickname') or n['first']} {n['last']}",
+            "name": self.short_name(bio),
+            "officialName": n.get("official_full"),
             "chamber": "House" if last_t["type"] == "rep" else "Senate",
             "party": PARTY.get(last_t.get("party"), "I"),
             "state": last_t["state"],

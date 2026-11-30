@@ -33,7 +33,7 @@
   const late = dated.filter((t) => t.days > 45).length;
   const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999-12-31');
   const nb = mine.filter((t) => t.type === 'Buy').length;
-  const short = (co) => co.replace(/ (Inc|Corp|Co|Corporation|Holdings|Platforms|Technologies|Group|Class A|Inc Class A)\b.*$/, '');
+  const short = (co) => co.replace(/,?\s+(Inc|Corp|Co|Corporation|Company|Holdings|Platforms|Technologies|Group|Ltd|plc|N\.V|Class [A-C])\b.*$/i, '').replace(/[,.\s]+$/, '');
   $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(first, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late} ${late === 1 ? 'was' : 'were'} reported late</b>, more than 45 days after the trade.` : 'Every trade was reported within the 45-day limit.'}`;
 
   // ---- stat cards ----
@@ -41,7 +41,7 @@
   $('#stats').innerHTML = [
     ['Trades disclosed', `${mine.length.toLocaleString('en-US')}`, `in ${C.plural(nFilings, 'filing')} since ${C.date(first, 'my')}${papers.length ? `, plus ${C.plural(papers.length, 'paper filing')}` : ''}`],
     [`Estimated value traded ${C.info(tot.tip)}`, `${C.money(tot.lo)}<small>to${tot.open ? ' over' : ''}</small> ${C.money(tot.hi)}`, 'the range for every trade, added up'],
-    ['Late filings', `<span class="${late ? 'late' : ''}">${late}</span><small>of ${dated.length}</small>`, `reported more than 45 days after the trade${dated.length < mine.length ? ` (${mine.length - dated.length} with unclear dates not counted)` : ''}`],
+    ['Late filings', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade${dated.length < mine.length ? ` (${mine.length - dated.length} with unclear dates not counted)` : ''}`],
     ['Most traded stock', tops[0] ? `<span class="tk" style="font-size:inherit">${tops[0].t.ticker}</span><small>${C.plural(tops[0].b + tops[0].s, 'trade')}</small>` : '—', tops[0] ? `${C.plural(tops[0].b, 'buy')} and ${C.plural(tops[0].s, 'sell')} of ${C.esc(short(tops[0].t.company))}` : 'no stock trades yet'],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
