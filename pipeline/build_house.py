@@ -1,0 +1,80 @@
+"""Parse every downloaded House PTR (2020 on), match members, and write data_cache/house/trades.json
+plus a coverage report. Nothing here is published until the spot-check passes."""
+import json
+import sys
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+from pipeline import house
+from pipeline.members import Directory
+
+OUT = Path("data_cache/house")
+
+
+def main(first=2020):
+    d = Directory()
+    trades, paper, report = [], [], Counter()
+    unmatched, unreadable = Counter(), []
+    for y in range(first, date.today().year + 1):
+        for f in house.index(y):
+            bio, how = d.match_house(f["Last"], f["First"], f["StateDst"], f["FilingDate"])
+            report["filings"] += 1
+            if not bio:
+                unmatched[f"{f['First']} {f['Last']} ({f['StateDst']})"] += 1
+                report["filings_not_a_member"] += 1
+                continue
+            if f["paper"]:
+                paper.append({"member": bio, "filed": f["FilingDate"], "url": f["url"], "docId": f["DocID"]})
+                report["filings_paper"] += 1
+                continue
+            p = house.pdf_path(f)
+            if p is None:
+                report["filings_pdf_missing"] += 1
+                continue
+            try:
+                info, txs = house.parse_pdf(p)
+            except Exception as e:  # noqa: BLE001
+                unreadable.append((f["DocID"], str(e)[:80])); report["filings_unreadable"] += 1
+                continue
+            if not txs:
+                unreadable.append((f["DocID"], "no transactions found")); report["filings_no_transactions"] += 1
+                continue
+            report["filings_parsed"] += 1
+            for i, t in enumerate(txs):
+                t.update({"id": f"H{f['DocID']}-{i}", "member": bio, "docId": f["DocID"], "year": f["Year"],
+                          "disclosed": f["FilingDate"], "url": f["url"], "chamber": "House"})
+                if t["traded"]:
+                    t["days"] = (date.fromisoformat(f["FilingDate"]) - date.fromisoformat(t["traded"])).days
+                trades.append(t)
+    # Amendments repeat trades from earlier filings: keep the first time each trade was disclosed.
+    seen, kept = {}, []
+    for t in sorted(trades, key=lambda t: (t["disclosed"], t["id"])):
+        k = (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"])
+        if k in seen and "amend" in (t["status"] or "").lower():
+            report["duplicates_from_amendments"] += 1
+            continue
+        seen[k] = 1
+        kept.append(t)
+    report["transactions"] = len(kept)
+    for t in kept:
+        if t["asset"] == "Stock" and not t["ticker"]: report["stock_without_ticker"] += 1
+        if not t["traded"]: report["no_trade_date"] += 1
+        if t["amountLo"] is None: report["no_amount"] += 1
+        if t["type"] not in ("Buy", "Sell", "Exchange"): report["odd_type"] += 1
+        if t.get("days") is not None and t["days"] < 0: report["negative_days"] += 1
+        report[f"asset_{t['asset']}"] += 1
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "trades.json").write_text(json.dumps(kept))
+    (OUT / "paper.json").write_text(json.dumps(paper))
+    members = sorted({t["member"] for t in kept} | {p["member"] for p in paper})
+    (OUT / "members.json").write_text(json.dumps({m: d.record(m) for m in members}))
+    rep = {"counts": dict(report), "not_members": dict(unmatched), "unreadable": unreadable[:50]}
+    (OUT / "report.json").write_text(json.dumps(rep, indent=1))
+    print(json.dumps(rep["counts"], indent=1))
+    print("not matched to a member:", sum(unmatched.values()), list(unmatched)[:10])
+    print("unreadable:", len(unreadable), unreadable[:10])
+
+
+if __name__ == "__main__":
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 2020)
