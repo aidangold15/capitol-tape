@@ -13,8 +13,8 @@
   const mem = new Set(in30.map((t) => t.member)).size;
   const diff = in30.length - prev;
   $('#stats').innerHTML = [
-    ['Trades disclosed', `${in30.length}`, `in the last 30 days · ${Math.abs(diff)} ${diff >= 0 ? 'more' : 'fewer'} than the 30 days before`],
-    ['Members who traded', `${mem}`, 'disclosed at least one trade in the last 30 days'],
+    ['Trades disclosed', `${in30.length}`, `in the last 30 days. ${diff === 0 ? 'Same as' : diff > 0 ? `Up from ${prev}` : `Down from ${prev}`} the 30 days before.`],
+    ['Members who traded', `${mem}`, 'reported at least one trade in the last 30 days'],
     ['Buys vs sells', `${Math.round(buys / in30.length * 100)}%<small>buys</small>`, `<div class="split" title="${buys} buys, ${sells} sells"><i style="width:${buys / in30.length * 100}%;background:var(--buy)"></i><i style="flex:1;background:var(--sell)"></i></div><div style="margin-top:8px">${buys} buys · ${sells} sells</div>`],
     [`Filed late ${C.info('The STOCK Act requires members to report a trade within 45 days of making it. Late filers usually pay a small fine.')}`, `<span class="late">${late}</span><small>of ${in30.length}</small>`, 'reported more than 45 days after the trade'],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
@@ -56,7 +56,7 @@
 
   const chev = '<span class="chev" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4.5 2.5 3.5 3.5-3.5 3.5"/></svg></span>';
   function single(t, m, kid) {
-    return `<div class="row${kid ? '' : ' enter'}">
+    return `<div class="row">
       ${kid ? '<div class="kid-lead" aria-hidden="true"></div>' : `<div class="full">${C.who(m, 36)}</div>`}
       <div class="full">${C.stock(t)}</div>
       <div>${C.side(t)}</div>
@@ -67,7 +67,7 @@
   }
   function row(g, i) {
     const m = C.byId[g[0].member];
-    if (g.length === 1) return single(g[0], m).replace('class="row enter"', `class="row enter" style="animation-delay:${Math.min(i, 12) * 18}ms"`).replace('<div class="date" data-l="Traded">', `<div class="date" data-l="Traded">`) ;
+    if (g.length === 1) return single(g[0], m).replace('<div class="date" data-l="Traded">', `<div class="date" data-l="Traded">`) ;
     const b = g.filter((t) => t.type === 'Buy').length, s = g.length - b;
     const tks = [...new Set(g.map((t) => t.ticker).filter(Boolean))];
     const lo = g.reduce((a, t) => a + t.amountLo, 0), hi = g.reduce((a, t) => a + t.amountHi, 0);
@@ -75,7 +75,7 @@
     const dmin = Math.min(...g.map((t) => t.days)), dmax = Math.max(...g.map((t) => t.days));
     const traded = g.map((t) => t.traded).sort();
     const id = 'k' + i;
-    return `<div class="row grp enter" style="animation-delay:${Math.min(i, 12) * 18}ms" data-k="${id}" role="button" tabindex="0" aria-expanded="false">
+    return `<div class="row grp" data-k="${id}" role="button" tabindex="0" aria-expanded="false">
       <div class="full">${C.who(m, 36)}</div>
       <div class="full"><div class="stock"><span class="logos">${tks.slice(0, 3).map((x) => C.logo(x, 24)).join('')}</span><div class="stock-t col"><b style="font-weight:600;white-space:nowrap">${g.length} trades</b><span class="co">${tks.slice(0, 3).join(', ')}${tks.length > 3 ? ` +${tks.length - 3} more` : ''}</span></div></div></div>
       <div class="mix">${b ? `<b class="b">${b}</b> buy${b > 1 ? 's' : ''}` : ''}${b && s ? '<br>' : ''}${s ? `<b class="s">${s}</b> sell${s > 1 ? 's' : ''}` : ''}</div>

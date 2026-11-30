@@ -106,17 +106,12 @@
     const amt = AMOUNTS[weighted([[0, 52], [1, 22], [2, 10], [3, 7], [4, 4], [5, 2.5], [6, 1.6], [7, 0.6], [8, 0.3]])];
     const owner = weighted([['Self', 45], ['Spouse', 30], ['Joint', 18], ['Child', 7]]);
 
-    // PREVIEW ONLY: made-up "vs S&P 500" result for stock buys since Nov 2024 (shows the design; not in v1).
-    let vsSp = null;
-    if (type === 'Buy' && asset === 'Stock' && traded >= Date.UTC(2024, 10, 30) && traded <= Date.UTC(2026, 4, 30)) {
-      vsSp = Math.round((0.8 + normal() * 9) * 10) / 10;
-    }
     seq += 1;
     return {
       id: 'S' + String(20260000 + seq),
       member: member.id, asset, ticker, company, detail, type, owner,
       amountLo: amt[0], amountHi: amt[1],
-      traded: iso(traded), disclosed: iso(disclosed), days: realLag, vsSp,
+      traded: iso(traded), disclosed: iso(disclosed), days: realLag,
     };
   }
 
@@ -155,5 +150,9 @@
 
   trades.sort((a, b) => (a.disclosed < b.disclosed ? 1 : a.disclosed > b.disclosed ? -1 : a.id < b.id ? 1 : -1));
 
-  window.SAMPLE = { today: iso(TODAY), members: MEMBERS, trades };
+  // Tickers where logoapi.sh only has a wide wordmark (unreadable small): show our initials instead.
+  // The real pipeline builds this list from logoapi.sh's X-Logo-Kind header.
+  const noLogo = ['LMT', 'UNH', 'XOM', 'COST', 'AMD'];
+
+  window.SAMPLE = { today: iso(TODAY), members: MEMBERS, trades, noLogo };
 })();

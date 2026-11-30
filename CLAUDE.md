@@ -28,5 +28,6 @@ A static site on GitHub Pages (`docs/` on `main`) tracking STOCK Act trade discl
 - Step 1 access check: `.github/workflows/access-check.yml` + `scripts/access_check.py`.
 - Mockup v2 (redesign, Nov 30): 5 pages in `docs/` (index, member, ticker, leaderboards, about). Shared code `docs/assets/common.js` (helpers, header/footer, tooltip, timeline + days charts); one script per page. Sample data `docs/assets/sample.js` (fictional; silhouettes instead of photos).
 - Design rules from Aidan's brief: body ≥15px, nothing <13px, WCAG AA contrast, mono only for tickers/numbers, plain English (no "pts", "30D", "SPY" → "S&P 500"), every chart titled as a question with axes + sentence tooltips. Late = brass (>45 days), close = amber (40–45).
-- vs-S&P 500 parts are shown in the mockup marked "Preview · not in the first version" (made-up numbers). Don't ship them without a price source whose terms allow it.
-- Logos: logoapi.sh (no key, no attribution, logo files CC0) is wired in but OFF until Aidan approves (`?logos=1` to preview). Monograms otherwise.
+- vs-S&P 500 / returns: REMOVED from the site (Aidan, Nov 30). Old preview code lives on branch `preview-vs-sp500` only. Nothing about returns on the live site.
+- Logos: ON. logoapi.sh `/ticker/{T}.svg?shape=square` on a white tile; initials tile when logoapi only has a wide wordmark (X-Logo-Kind: wordmark → list `noLogo`) or the image fails.
+- Stock pages: TradingView Advanced Chart widget (range 12M / 60M, "Charts by TradingView" credit) with our trade timeline directly underneath on the same date range.

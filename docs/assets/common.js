@@ -13,8 +13,8 @@
   const STATES = { OH: 'Ohio', MT: 'Montana', NM: 'New Mexico', MN: 'Minnesota', WA: 'Washington', TX: 'Texas', GA: 'Georgia', MD: 'Maryland', KS: 'Kansas', VT: 'Vermont', MI: 'Michigan', FL: 'Florida', CO: 'Colorado', NC: 'North Carolina' };
   const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
 
-  // Company logos: logoapi.sh (no key). Off until Aidan approves; monograms are used meanwhile.
-  const LOGOS_ON = /[?&]logos=1/.test(location.search) || window.CT_LOGOS === true;
+  // Company logos: logoapi.sh (no key, no credit required). Our initials tile is the fallback.
+  const LOGOS_ON = !/[?&]logos=0/.test(location.search);
 
   // ---------- formatting ----------
   function money(n) {
@@ -63,8 +63,8 @@
     let h = 0; for (const c of ticker) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const hue = HUES[h % HUES.length];
     const mono = `<span class="logo logo-${size}" aria-hidden="true" style="background:hsl(${hue} 18% 22%);color:hsl(${hue} 30% 82%)">${ticker.slice(0, size <= 24 || ticker.length > 3 ? 2 : 3)}</span>`;
-    if (!LOGOS_ON) return mono;
-    return `<span class="logo logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square&fallback=none" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
+    if (!LOGOS_ON || (D.noLogo || []).includes(ticker)) return mono;
+    return `<span class="logo img logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
   }
   const side = (t) => `<span class="side ${t.type}">${t.type}</span>`;
   function stock(t, size, opts = {}) {
@@ -143,13 +143,15 @@
   function timeline(box, trades, opts) {
     const from = Date.parse(opts.from), to = TODAY;
     const list = trades.filter((t) => Date.parse(t.traded) >= from);
-    const W = Math.max(280, box.clientWidth), H = 168, L = 56, R = 12, top = 18, laneH = 54;
+    const al = !!opts.align;
+    const W = Math.max(280, box.clientWidth), H = al ? 178 : 168, L = al ? 10 : 56, R = al ? 66 : 12, top = al ? 28 : 18, laneH = 54;
     const x = (s) => L + ((Date.parse(s) - from) / (to - from)) * (W - L - R);
     const lanes = { Buy: top + laneH / 2, Sell: top + laneH + laneH / 2 };
     const rad = (t) => [0, 3.5, 5, 6.5, 8, 10][step(t)];
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of trades">`;
     svg += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${top + laneH}" y2="${top + laneH}"/>`;
-    svg += `<text x="0" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="0" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
+    if (al) svg += `<text x="${W - R + 10}" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="${W - R + 10}" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
+    else svg += `<text x="0" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="0" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
     // x-axis ticks
     const span = (to - from) / DAY, years = span > 900;
     const d0 = new Date(from); d0.setUTCDate(1);

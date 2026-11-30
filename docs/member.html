@@ -29,14 +29,10 @@
     </section>
     <section>
       <div class="sec-head"><div><h2>Most traded stocks</h2><p class="sec-sub">Number of buys and sells for each stock</p></div></div>
-      <div class="card" style="padding:8px 20px"><ul class="list tops" id="tops"></ul></div>
+      <div class="card" style="padding:6px 20px"><ul class="list tops" id="tops"></ul></div>
     </section>
   </div>
 
-  <section class="sec">
-    <div class="sec-head"><div><h2 id="beat-title"></h2></div><span class="badge preview">Preview · not in the first version</span></div>
-    <div class="card" id="beat"></div>
-  </section>
 
   <section class="sec">
     <div class="sec-head"><div><h2>Every disclosed trade</h2><p class="sec-sub">Newest first. Hover any number for an explanation.</p></div></div>
@@ -45,7 +41,7 @@
       <label class="sel"><span class="sr">Assets</span><select name="asset"><option value="stocks">Stocks only</option><option value="all">All assets</option></select></label>
       <span class="count" id="tt-count"></span>
     </form>
-    <div class="rhead trades-grid" aria-hidden="true"><span>Trade date</span><span>Reported</span><span>Stock</span><span>Buy or sell</span><span>Amount</span><span>Owner</span><span class="r">Days to report</span><span class="r">vs S&amp;P 500</span></div>
+    <div class="rhead trades-grid" aria-hidden="true"><span>Trade date</span><span>Reported</span><span>Stock</span><span>Buy or sell</span><span>Amount</span><span>Owner</span><span class="r">Days to report</span></div>
     <div class="rows trades-rows" id="trows"></div>
     <button class="more" id="tmore" type="button">Show more</button>
   </section>

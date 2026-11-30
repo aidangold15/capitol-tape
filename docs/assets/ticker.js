@@ -26,12 +26,21 @@
     ['Most recent trade', all.length ? `<span style="font-size:24px">${C.date(all[0].traded)}</span>` : '—', all.length ? `${all[0].type === 'Buy' ? 'bought' : 'sold'} by ${C.esc(C.byId[all[0].member].name)}` : ''],
   ].map(([l, v, x]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${x}</div></div>`).join('');
 
-  $('#tl-title').textContent = `When did members trade ${short}?`;
-  let r = '1y';
-  const first = all.reduce((a, t) => (t.traded < a ? t.traded : a), D.today);
-  const drawTl = () => C.timeline($('#tl'), all, { from: r === '1y' ? new Date(C.TODAY - 365 * C.DAY).toISOString().slice(0, 10) : first.slice(0, 8) + '01', showMember: true });
-  $('#tl-toggle').addEventListener('click', (e) => { const btn = e.target.closest('button'); if (!btn) return; r = btn.dataset.r; $('#tl-toggle').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === btn)); drawTl(); });
-  drawTl(); C.onResize(drawTl);
+  $('#tl-title').textContent = `${short}’s price, and when members traded it`;
+  let r = '12M';
+  function tv() {
+    const box = $('#tv'); box.innerHTML = '<div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div>';
+    const sc = document.createElement('script');
+    sc.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; sc.async = true;
+    sc.innerHTML = JSON.stringify({ autosize: true, symbol: tk, interval: 'D', range: r, timezone: 'America/New_York', theme: 'dark', style: '2', locale: 'en',
+      backgroundColor: '#12161b', gridColor: 'rgba(36,43,51,0.6)', hide_top_toolbar: true, hide_legend: false, hide_volume: true, allow_symbol_change: false,
+      save_image: false, calendar: false, support_host: 'https://www.tradingview.com' });
+    box.appendChild(sc);
+  }
+  const days = { '12M': 365, '60M': 1826 };
+  const drawTl = () => C.timeline($('#tl'), all, { from: new Date(C.TODAY - days[r] * C.DAY).toISOString().slice(0, 10), showMember: true, align: true });
+  $('#tl-toggle').addEventListener('click', (e) => { const btn = e.target.closest('button'); if (!btn || btn.dataset.r === r) return; r = btn.dataset.r; $('#tl-toggle').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === btn)); tv(); drawTl(); });
+  tv(); drawTl(); C.onResize(drawTl);
 
   const per = {}; for (const t of all) { (per[t.member] = per[t.member] || { b: 0, s: 0, last: t.traded }); t.type === 'Buy' ? per[t.member].b++ : per[t.member].s++; }
   $('#who-title').textContent = `Who traded ${short}`;
