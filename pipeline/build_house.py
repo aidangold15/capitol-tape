@@ -90,7 +90,10 @@ def reconcile(trades, report):
     - "Deleted" in an amendment: the member withdrew the trade; drop it and the original.
     - Repeats inside ONE filing are real separate trades (checked against the PDFs) and are kept.
     """
-    full = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"])
+    # The account ("Subholding Of") and details are part of a trade's identity: the same purchase on the same
+    # day in an individual account and an IRA are two real trades (checked against the PDFs).
+    full = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"],
+                      (t.get("account") or "").lower(), (t.get("description") or "")[:120].lower())
     loose = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"])
     out, by_full, by_loose = [], {}, {}
     for t in sorted(trades, key=lambda t: (t["disclosed"], t["id"])):
