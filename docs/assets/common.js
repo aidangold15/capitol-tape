@@ -64,7 +64,7 @@
     const hue = HUES[h % HUES.length];
     const mono = `<span class="logo logo-${size}" aria-hidden="true" style="background:hsl(${hue} 18% 22%);color:hsl(${hue} 30% 82%)">${ticker.slice(0, size <= 24 || ticker.length > 3 ? 2 : 3)}</span>`;
     if (!LOGOS_ON) return mono;
-    return `<span class="logo logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
+    return `<span class="logo logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square&fallback=none" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
   }
   const side = (t) => `<span class="side ${t.type}">${t.type}</span>`;
   function stock(t, size, opts = {}) {
