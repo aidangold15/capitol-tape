@@ -23,10 +23,15 @@ A static site on GitHub Pages (`docs/` on `main`) tracking STOCK Act trade discl
 - "About the data" page: sources, 45-day delay, ranges, paper filings, non-commercial rule.
 
 ## Status
+- LIVE with real House data (2020 on), published Nov 30, 2026. Senate is next.
+- Pipeline: `pipeline/fetch_house.py` (download) → `build_house.py` (parse, match members, reconcile amendments) → `site_data.py` (docs/data JSON). Daily: `.github/workflows/house.yml`. Parse cache in data_cache (bump PARSER_VERSION in build_house.py when parsing changes).
+- Reconcile rules: same trade in a later filing → shown once, tag "Amended" or "Reported twice", both filings linked, days from first report. Amendment with changed details replaces the original. "Deleted" rows remove the original. Repeats within one filing, or same trade in different accounts, are real separate trades (checked against PDFs).
+- Paper filings: listed in feed/member pages with link, not parsed. "Date unclear" (trade date after report or 10+ yrs before): days = null, excluded from late counts.
+- Spot-check: `python -m pipeline.spotcheck_house 50` (contact sheets in data_cache/house/spotcheck). Private Bargo cross-check: `scripts/bargo_check.py` via `bargo-check.yml` (prints counts + our IDs only).
 - Access check passed (Nov 30, 2026): House Clerk, Senate eFD, Bargo, congress-legislators all reachable from Actions. House PTR PDFs are text (parsable). Senate: ~5% paper filings.
 - `terms-check.yml`: reads price-source terms pages.
 - Step 1 access check: `.github/workflows/access-check.yml` + `scripts/access_check.py`.
-- Mockup v2 (redesign, Nov 30): 5 pages in `docs/` (index, member, ticker, leaderboards, about). Shared code `docs/assets/common.js` (helpers, header/footer, tooltip, timeline + days charts); one script per page. Sample data `docs/assets/sample.js` (fictional; silhouettes instead of photos).
+- Mockup v2 (redesign, Nov 30): 5 pages in `docs/` (index, member, ticker, leaderboards, about). Shared code `docs/assets/common.js` (helpers, header/footer, tooltip, timeline + days charts); one script per page. Sample data removed when real data went live (in git history).
 - Design rules from Aidan's brief: body ≥15px, nothing <13px, WCAG AA contrast, mono only for tickers/numbers, plain English (no "pts", "30D", "SPY" → "S&P 500"), every chart titled as a question with axes + sentence tooltips. Late = brass (>45 days), close = amber (40–45).
 - vs-S&P 500 / returns: REMOVED from the site (Aidan, Nov 30). Old preview code lives on branch `preview-vs-sp500` only. Nothing about returns on the live site.
 - Logos: ON. logoapi.sh `/ticker/{T}.svg?shape=square` on a white tile; initials tile when logoapi only has a wide wordmark (X-Logo-Kind: wordmark → list `noLogo`) or the image fails.
