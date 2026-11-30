@@ -1,0 +1,99 @@
+"""Turn parsed trades into the static JSON files the website reads (docs/data/).
+
+Files:
+  meta.json            when updated, counts, coverage notes
+  members.json         every member with at least one trade (name, party, seat, years, committees)
+  recent.json          trades disclosed in the last 365 days (feed + leaderboards)
+  m/{bioguide}.json    every trade by one member
+  t/{TICKER}.json      every trade in one stock
+  tickers.json         ticker -> company, trade count, whether a usable logo exists
+"""
+import json
+import shutil
+import time
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import requests
+
+SRC = Path("data_cache/house")
+OUT = Path("docs/data")
+KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail"]
+
+
+def slim(t):
+    r = {k: t.get(k) for k in KEEP}
+    if t.get("asset") == "Option" and t.get("description"):
+        r["detail"] = t["description"][:80]
+    return {k: v for k, v in r.items() if v is not None}
+
+
+def logo_ok(ticker, cache):
+    """logoapi.sh: False when only a wide wordmark exists (unreadable at icon size) or nothing at all."""
+    if ticker in cache:
+        return cache[ticker]
+    try:
+        r = requests.get(f"https://logoapi.sh/ticker/{ticker}.svg?shape=square", timeout=20)
+        kind = r.headers.get("X-Logo-Kind", "")
+        cache[ticker] = r.status_code == 200 and kind != "wordmark"
+    except requests.RequestException:
+        return True  # unknown: let the browser try, it falls back to initials
+    time.sleep(0.05)
+    return cache[ticker]
+
+
+def main(check_logos=True):
+    trades = [t for t in json.loads((SRC / "trades.json").read_text()) if t.get("traded") and t.get("disclosed")]
+    members = json.loads((SRC / "members.json").read_text())
+    today = date.today()
+    trades.sort(key=lambda t: (t["disclosed"], t["id"]), reverse=True)
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    (OUT / "m").mkdir(parents=True); (OUT / "t").mkdir(parents=True)
+
+    by_m, by_t = defaultdict(list), defaultdict(list)
+    for t in trades:
+        s = slim(t)
+        by_m[t["member"]].append(s)
+        if t.get("ticker"):
+            by_t[t["ticker"]].append(s)
+    for m, ts in by_m.items():
+        (OUT / "m" / f"{m}.json").write_text(json.dumps(ts, separators=(",", ":")))
+    for tk, ts in by_t.items():
+        safe = tk.replace("/", "_")
+        (OUT / "t" / f"{safe}.json").write_text(json.dumps(ts, separators=(",", ":")))
+    cutoff = (today - timedelta(days=365)).isoformat()
+    recent = [slim(t) for t in trades if t["disclosed"] >= cutoff]
+    (OUT / "recent.json").write_text(json.dumps(recent, separators=(",", ":")))
+
+    names = defaultdict(Counter)
+    for t in trades:
+        if t.get("ticker"):
+            names[t["ticker"]][t["company"]] += 1
+    cache_p = Path("data_cache/logos.json")
+    cache = json.loads(cache_p.read_text()) if cache_p.exists() else {}
+    tickers = {}
+    for tk, c in names.items():
+        stocky = any(x.get("asset") == "Stock" for x in by_t[tk])
+        tickers[tk] = {"company": c.most_common(1)[0][0], "n": sum(c.values()),
+                       "logo": logo_ok(tk, cache) if (check_logos and stocky) else stocky}
+    cache_p.write_text(json.dumps(cache))
+    (OUT / "tickers.json").write_text(json.dumps(tickers, separators=(",", ":")))
+
+    mem = {}
+    for bio, m in members.items():
+        ts = by_m.get(bio, [])
+        mem[bio] = {**{k: m[k] for k in ("name", "chamber", "party", "state", "district", "since", "until", "committees")},
+                    "id": bio, "n": len(ts), "last": ts[0]["disclosed"] if ts else None}
+    (OUT / "members.json").write_text(json.dumps(mem, separators=(",", ":")))
+    report = json.loads((SRC / "report.json").read_text())
+    meta = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "today": today.isoformat(),
+            "chambers": ["House"], "from": "2020-01-01", "trades": len(trades), "members": len(mem),
+            "paperFilings": report["counts"].get("filings_paper", 0)}
+    (OUT / "meta.json").write_text(json.dumps(meta))
+    print(json.dumps(meta), "| recent:", len(recent), "| tickers:", len(tickers))
+
+
+if __name__ == "__main__":
+    main()
