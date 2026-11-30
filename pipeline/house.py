@@ -231,6 +231,7 @@ def _clean(tx):
     lo, hi = _amount(tx["amount"])
     status = next((s.split(":", 1)[1].strip() for s in tx["sub"] if s[:1].upper() == "F" and ":" in s), "")
     desc = next((s.split(":", 1)[1].strip() for s in tx["sub"] if s[:1].upper() == "D" and ":" in s), "")
+    account = next((s.split(":", 1)[1].strip() for s in tx["sub"] if s[:1].upper() == "S" and ":" in s), "")  # "Subholding Of"
     return {
         "owner": OWNER_CODES.get(tx["owner"].strip().upper(), "Self"),
         "asset_raw": asset, "company": name, "ticker": ticker, "code": code,
@@ -238,7 +239,7 @@ def _clean(tx):
         "type_raw": t, "type": side, "partial": "partial" in t.lower(),
         "traded": _iso(tx["date"]), "notified": _iso(tx["notif"]),
         "amount_raw": tx["amount"].strip(), "amountLo": lo, "amountHi": hi,
-        "status": status, "description": desc, "page": tx["page"], "top": round(tx["top"], 1),
+        "status": status, "description": desc, "account": account, "page": tx["page"], "top": round(tx["top"], 1),
     }
 
 

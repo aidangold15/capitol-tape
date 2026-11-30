@@ -11,7 +11,7 @@ from pipeline import house
 from pipeline.members import Directory
 
 OUT = Path("data_cache/house")
-PARSER_VERSION = 3  # bump when pipeline/house.py parsing changes, so cached results are redone
+PARSER_VERSION = 4  # bump when pipeline/house.py parsing changes, so cached results are redone
 
 
 def main(first=2020):

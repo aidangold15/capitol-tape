@@ -76,7 +76,7 @@
   const sideKey = (t) => (t.type === 'Sell' && t.partial ? 'Partial' : t.type);
   const side = (t) => `<span class="side ${t.type}" data-tip="${esc(SIDE_TIP[sideKey(t)] || '')}">${t.type === 'Sell' && t.partial ? 'Partial sale' : t.type}</span>`;
   const amended = (t) => (t.amended || (t.filings && t.filings.length > 1)
-    ? `<a class="badge amend" href="${esc(t.filings ? t.filings[t.filings.length - 1] : t.url)}" target="_blank" rel="noopener" data-tip="${esc(t.amended ? 'The member filed an amendment for this trade. We show it once. Click for the latest filing; the original is linked from the report date.' : 'This trade was reported again in a later filing. We show it once and count days from the first report.')}">${t.amended ? 'Amended' : 'Re-filed'}</a>` : '');
+    ? `<a class="badge amend" href="${esc(t.filings ? t.filings[t.filings.length - 1] : t.url)}" target="_blank" rel="noopener" data-tip="${esc(t.amended ? 'The member filed an amendment for this trade. We show it once. Click for the latest filing; the original is linked from the report date.' : `This trade was reported in ${t.filings.length} separate filings. We show it once and count days from the first report. The report date links to the first filing; this tag links to the ${t.filings.length > 2 ? 'latest' : 'second'}.`)}">${t.amended ? 'Amended' : t.filings.length > 2 ? `Reported ${t.filings.length} times` : 'Reported twice'}</a>` : '');
   const isTrade = (t) => t.kind !== 'paper';
   const hasDays = (t) => t.days != null;
   const sumRange = (ts) => {
