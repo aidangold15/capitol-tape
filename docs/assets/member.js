@@ -11,7 +11,7 @@
   const dated = mine.filter(C.hasDays);
   const nFilings = m.filings || new Set(D.trades.filter((t) => t.member === m.id).map((t) => t.url)).size;
   const nm = m.name, last = m.name.split(' ').slice(-1)[0];
-  document.title = `${m.name} · Capitol Tape (mockup)`;
+  document.title = `${m.name} · Capitol Tape`;
   $('#crumb').textContent = m.name;
 
   // ---- header ----
@@ -31,17 +31,18 @@
   for (const t of mine) if (t.ticker && t.asset === 'Stock') { (tick[t.ticker] = tick[t.ticker] || { t, b: 0, s: 0 }); t.type === 'Buy' ? tick[t.ticker].b++ : tick[t.ticker].s++; }
   const tops = Object.values(tick).sort((a, b) => (b.b + b.s) - (a.b + a.s));
   const late = dated.filter((t) => t.days > 45).length;
-  const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999-12-31');
+  const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999-12-31');            // first trade (timeline)
+  const firstFiled = D.trades.filter((t) => t.member === m.id).reduce((a, t) => (t.disclosed < a ? t.disclosed : a), '9999-12-31');
   const nb = mine.filter((t) => t.type === 'Buy').length;
   const short = (co) => co.replace(/,?\s+(Inc|Corp|Co|Corporation|Company|Holdings|Platforms|Technologies|Group|Ltd|plc|N\.V|Class [A-C])\b.*$/i, '').replace(/[,.\s]+$/, '');
-  $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(first, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late} ${late === 1 ? 'was' : 'were'} reported late</b>, more than 45 days after the trade.` : 'Every trade was reported within the 45-day limit.'}`;
+  $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late.toLocaleString('en-US')} ${late === 1 ? 'was' : 'were'} reported more than 45 days after the trade.</b>` : 'Every trade was reported within 45 days.'}`;
 
   // ---- stat cards ----
   const tot = C.sumRange(mine);
   $('#stats').innerHTML = [
-    ['Trades disclosed', `${mine.length.toLocaleString('en-US')}`, `in ${C.plural(nFilings, 'filing')} since ${C.date(first, 'my')}${papers.length ? `, plus ${C.plural(papers.length, 'paper filing')}` : ''}`],
+    ['Trades disclosed', `${mine.length.toLocaleString('en-US')}`, `in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? `, plus ${C.plural(papers.length, 'paper filing')}` : ''}`],
     [`Estimated value traded ${C.info(tot.tip)}`, `${C.money(tot.lo)}<small>to${tot.open ? ' over' : ''}</small> ${C.money(tot.hi)}`, 'the range for every trade, added up'],
-    ['Late filings', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade${dated.length < mine.length ? ` (${mine.length - dated.length} with unclear dates not counted)` : ''}`],
+    ['Reported after 45 days', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade${dated.length < mine.length ? ` (${mine.length - dated.length} with unclear dates not counted)` : ''}`],
     ['Most traded stock', tops[0] ? `<span class="tk" style="font-size:inherit">${tops[0].t.ticker}</span><small>${C.plural(tops[0].b + tops[0].s, 'trade')}</small>` : '—', tops[0] ? `${C.plural(tops[0].b, 'buy')} and ${C.plural(tops[0].s, 'sell')} of ${C.esc(short(tops[0].t.company))}` : 'no stock trades yet'],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
@@ -49,13 +50,17 @@
   $('#tl-title').textContent = `When did ${nm} trade?`;
   let range = '2y';
   const fromFor = (r) => (r === '2y' ? new Date(C.TODAY - 730 * C.DAY).toISOString().slice(0, 10) : first.slice(0, 8) + '01');
-  const drawTl = () => C.timeline($('#tl'), mine, { from: fromFor(range) });
+  const drawTl = () => {
+    const from = fromFor(range), n = mine.filter((t) => t.traded >= from).length;
+    $('#tl-sub').textContent = n > 150 ? 'Each bar is one week. Green bars going up are buys; red bars going down are sells.' : 'Each dot is one trade, placed on the day it happened. Green dots are buys, red dots are sells.';
+    C.timeline($('#tl'), mine, { from });
+  };
   $('#tl-toggle').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; range = b.dataset.r; $('#tl-toggle').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); drawTl(); });
   drawTl();
 
   // ---- days to report ----
   $('#days-title').textContent = `How quickly does ${nm} report trades?`;
-  $('#days-sub').textContent = `Half of ${last}’s trades were reported within ${C.median(dated.map((t) => t.days))} days. The law allows 45.`;
+  $('#days-sub').textContent = `Half of ${last}’s trades were reported within ${C.median(dated.map((t) => t.days))} days. The STOCK Act asks for 45 or fewer.`;
   const drawDays = () => C.daysChart($('#days'), mine, nm);
   drawDays();
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leaderboards · Capitol Tape (mockup)</title>
+<title>Leaderboards · Capitol Tape</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -12,12 +12,12 @@
 <body data-page="leaders">
 <main class="wrap">
   <div class="head">
-    <div><h1>Leaderboards</h1><p class="lede">Who trades the most, which stocks are popular, and who reports late.</p></div>
+    <div><h1>Leaderboards</h1><p class="lede">Who trades the most, which stocks are popular, and whose reports come more than 45 days after the trade.</p></div>
     <div class="toggle" id="period"><button data-d="30">Last 30 days</button><button class="on" data-d="90">Last 90 days</button><button data-d="365">Last 12 months</button></div>
   </div>
   <div class="boards">
     <section class="board"><div class="sec-head"><div><h2>Who traded the most?</h2><p class="sec-sub">Number of trades disclosed</p></div></div><ol class="list" id="b-active"></ol></section>
-    <section class="board"><div class="sec-head"><div><h2>Who reports late most often?</h2><p class="sec-sub">Share of trades reported after the 45-day limit (members with 3+ trades)</p></div></div><ol class="list" id="b-late"></ol></section>
+    <section class="board"><div class="sec-head"><div><h2>Who most often reports after 45 days?</h2><p class="sec-sub">Share of trades reported more than 45 days after the trade (members with 3+ trades)</p></div></div><ol class="list" id="b-late"></ol></section>
     <section class="board"><div class="sec-head"><div><h2>Most bought stocks</h2><p class="sec-sub">Number of buys</p></div></div><ol class="list" id="b-buy"></ol></section>
     <section class="board"><div class="sec-head"><div><h2>Most sold stocks</h2><p class="sec-sub">Number of sells</p></div></div><ol class="list" id="b-sell"></ol></section>
   </div>

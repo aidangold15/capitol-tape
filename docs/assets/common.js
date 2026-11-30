@@ -52,20 +52,25 @@
 
   // ---------- pictures ----------
   const SIL = 'assets/silhouette.svg';
+  // Pictures: the initials / ticker tile shows at once; the real image fades in on top when it has loaded.
+  // The first images on a page load eagerly with high priority (above the fold); the rest lazily.
+  let imgCount = 0;
+  const imgAttrs = () => (imgCount++ < 16 ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"');
+  const ONLOAD = `onload="this.classList.add('on');this.parentNode.classList.add('has-img')" onerror="this.remove()"`;
   function avatar(m, size) {
-    // Real site: https://unitedstates.github.io/images/congress/225x275/{bioguide}.jpg, initials if it fails.
-    const ini = m.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
+    const ini = m.name.replace(/[^A-Za-z ]/g, '').split(' ').filter((w) => w && !/^(Jr|Sr|II|III|IV)$/.test(w)).map((w) => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').slice(0, 2);
     const src = m.bioguide ? `https://unitedstates.github.io/images/congress/225x275/${m.bioguide}.jpg` : SIL;
-    return `<span class="av av-${size} p-${m.party}" title="${esc(PARTY[m.party])}"><img src="${src}" alt="" loading="lazy" onerror="this.outerHTML='<span class=\\'ini\\' style=\\'font-size:${Math.round(size * .34)}px\\'>${ini}</span>'"></span>`;
+    return `<span class="av av-${size} p-${m.party}" title="${esc(PARTY[m.party])}"><span class="ini" style="font-size:${Math.round(size * .34)}px">${ini}</span><img src="${src}" alt="" decoding="async" ${imgAttrs()} ${ONLOAD}></span>`;
   }
   const HUES = [210, 160, 30, 280, 350, 190, 120, 50, 240, 0];
   function logo(ticker, size) {
     if (!ticker) return `<span class="logo logo-${size}" aria-hidden="true" style="color:var(--text-3)">—</span>`;
     let h = 0; for (const c of ticker) h = (h * 31 + c.charCodeAt(0)) >>> 0;
     const hue = HUES[h % HUES.length];
-    const mono = `<span class="logo logo-${size}" aria-hidden="true" style="background:hsl(${hue} 18% 22%);color:hsl(${hue} 30% 82%)">${ticker.slice(0, size <= 24 || ticker.length > 3 ? 2 : 3)}</span>`;
-    if (!LOGOS_ON || (D.noLogo || []).includes(ticker)) return mono;
-    return `<span class="logo img logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
+    const letters = ticker.replace(/[^A-Z0-9]/gi, '').slice(0, size <= 24 || ticker.length > 3 ? 2 : 3);
+    const img = !LOGOS_ON || (D.noLogo || []).includes(ticker) ? ''
+      : `<img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" decoding="async" ${imgAttrs()} ${ONLOAD}>`;
+    return `<span class="logo logo-${size}" aria-hidden="true" style="background:hsl(${hue} 18% 22%);color:hsl(${hue} 30% 82%)"><span>${letters}</span>${img}</span>`;
   }
   const SIDE_TIP = {
     Buy: 'Bought this asset.',
@@ -99,14 +104,14 @@
     return `<div class="rk">${logo(t.ticker, 32)}<div class="rk-t"><a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a><span class="co">${esc(t.company)}${sub ? ' · ' + sub : ''}</span></div></div>`;
   }
   function days(t) {
-    if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days. Not included in late-filing numbers.")}">Date unclear</span>`;
+    if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days. Not included in the counts of trades reported after 45 days.")}">Date unclear</span>`;
     const cls = t.days > 45 ? 'late' : t.days >= 40 ? 'near' : '';
-    const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, ${t.days - 45} days past the 45-day legal limit.`
-      : t.days >= 40 ? `Reported <b>${t.days} days</b> after the trade, close to the 45-day legal limit.` : `Reported <b>${t.days} days</b> after the trade. The legal limit is 45 days.`;
-    return `<span data-tip="${esc(tip)}"><span class="num ${cls}">${t.days}</span>${t.days > 45 ? '<span class="late-tag">Late</span>' : ''}</span>`;
+    const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, which is more than 45 days after the trade. The STOCK Act asks for reports within 45 days.`
+      : t.days >= 40 ? `Reported <b>${t.days} days</b> after the trade, close to 45 days. The STOCK Act asks for reports within 45 days.` : `Reported <b>${t.days} days</b> after the trade. The STOCK Act asks for reports within 45 days.`;
+    return `<span data-tip="${esc(tip)}"><span class="num ${cls}">${t.days}</span>${t.days > 45 ? '<span class="late-tag">45+ days</span>' : ''}</span>`;
   }
   const info = (text) => `<i class="info" tabindex="0" role="img" aria-label="More info" data-tip="${esc(text)}">i</i>`;
-  const tradeSentence = (t, m) => `<span class="tip-h">${verb(t)} ${esc(t.ticker ? t.company + ' (' + t.ticker + ')' : t.company)}</span>${m ? esc(title(m) + ' ' + m.name) + ' · ' : ''}${date(t.traded, 'y')}<br>${fullRange(t)}, owned by ${OWNER[t.owner]}.<br>${t.days == null ? 'Trade date in the filing looks like a typo.' : `Reported ${t.days} days later${t.days > 45 ? ' (late)' : ''}.`}`;
+  const tradeSentence = (t, m) => `<span class="tip-h">${verb(t)} ${esc(t.ticker ? t.company + ' (' + t.ticker + ')' : t.company)}</span>${m ? esc(title(m) + ' ' + m.name) + ' · ' : ''}${date(t.traded, 'y')}<br>${fullRange(t)}, owned by ${OWNER[t.owner]}.<br>${t.days == null ? 'Trade date in the filing looks like a typo.' : `Reported ${t.days} days later${t.days > 45 ? ' (more than 45 days)' : ''}.`}`;
 
   // ---------- tooltip ----------
   const tip = document.createElement('div');
@@ -136,7 +141,7 @@
     const page = document.body.dataset.page;
     const links = NAV.map(([k, h, l]) => `<a href="${h}" class="${k === page ? 'on' : ''}">${l}</a>`).join('');
     document.body.insertAdjacentHTML('afterbegin', `
-      <div class="mock">${window.SAMPLE ? 'Design mockup. Every member and trade shown here is made up.' : 'Early version: House trades from 2020 on. Senate trades are coming next.'}</div>
+      <div class="mock">${window.SAMPLE ? 'Design mockup. Every member and trade shown here is made up.' : 'Early version: House filings from 2020 on. Senate trades are coming next.'}</div>
       <header class="top"><div class="top-in">
         <a class="brand" href="index.html"><span class="brand-mark"></span><span>Capitol Tape</span></a>
         <nav class="nav" aria-label="Main">${links}</nav>
@@ -161,7 +166,8 @@
   /* Timeline: two labelled lanes (buys, sells), one dot per trade, dot size = amount. */
   function timeline(box, trades, opts) {
     const from = Date.parse(opts.from), to = TODAY;
-    const list = trades.filter((t) => Date.parse(t.traded) >= from);
+    const list = trades.filter((t) => t.traded && Date.parse(t.traded) >= from && t.kind !== 'paper');
+    if (list.length > 150) return weeklyBars(box, list, from, opts);
     const al = !!opts.align;
     const W = Math.max(280, box.clientWidth), H = al ? 178 : 168, L = al ? 0 : 56, R = al ? Math.round(60 + W * 0.03) : 12, top = al ? 28 : 18, laneH = 54;
     const x = (s) => L + ((Date.parse(s) - from) / (to - from)) * (W - L - R);
@@ -202,6 +208,58 @@
     s.addEventListener('click', (e) => { const c = e.target.closest('.dotm'); if (c) { const t = list[+c.dataset.i]; showTip(tradeSentence(t, opts.showMember ? byId[t.member] : null), e.clientX, e.clientY); } });
   }
 
+  /* Heavy traders: one bar per week, buys up (green), sells down (red). */
+  function weeklyBars(box, list, from, opts) {
+    const al = !!opts.align, to = TODAY;
+    const W = Math.max(280, box.clientWidth), H = 220, L = al ? 0 : 52, R = al ? Math.round(60 + W * 0.03) : 12, T = 24, B = 30;
+    const WEEK = 7 * DAY, n = Math.ceil((to - from) / WEEK);
+    const wk = Array.from({ length: n }, (_, i) => ({ start: from + i * WEEK, b: 0, s: 0 }));
+    for (const t of list) { const i = Math.min(n - 1, Math.floor((Date.parse(t.traded) - from) / WEEK)); if (t.type === 'Buy') wk[i].b++; else if (t.type === 'Sell') wk[i].s++; }
+    const vals = wk.flatMap((w) => [w.b, w.s]).filter((v) => v > 0).sort((a, b) => a - b);
+    const p95 = vals.length ? vals[Math.floor(vals.length * 0.95)] : 1, peak = Math.max(1, ...vals);
+    const max = peak > p95 * 2 ? Math.max(4, Math.ceil(p95 * 1.4)) : peak;   // don't let one huge week flatten the rest
+    const raw = max / 2, mag = Math.pow(10, Math.floor(Math.log10(Math.max(1, raw))));
+    const step = Math.max(1, [1, 2, 5, 10].map((k) => k * mag).find((v) => v >= raw));
+    const top = Math.ceil(max / step) * step;
+    const mid = T + (H - T - B) / 2, half = (H - T - B) / 2 - 2;
+    const x = (ms) => L + ((ms - from) / (to - from)) * (W - L - R), bw = Math.max(1, (W - L - R) / n - 1);
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trades per week">`;
+    const ax = al ? W - R + 8 : L - 8, anc = al ? 'start' : 'end';
+    for (let v = step; v <= top; v += step) {
+      const dy = (v / top) * half;
+      svg += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${mid - dy}" y2="${mid - dy}" stroke-dasharray="2 4"/><line class="grid-l" x1="${L}" x2="${W - R}" y1="${mid + dy}" y2="${mid + dy}" stroke-dasharray="2 4"/>`;
+      svg += `<text class="tn" x="${ax}" y="${mid - dy + 4}" text-anchor="${anc}">${v}</text><text class="tn" x="${ax}" y="${mid + dy + 4}" text-anchor="${anc}">${v}</text>`;
+    }
+    svg += `<line x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}" stroke="var(--line-2)"/>`;
+    svg += `<text x="${al ? W - R + 8 : 0}" y="${T - 8}" text-anchor="start">Trades per week</text>`;
+    const span = (to - from) / DAY, years = span > 900;
+    for (let d = new Date(Date.UTC(new Date(from).getUTCFullYear(), new Date(from).getUTCMonth() + 1, 1)); d <= to; d.setUTCMonth(d.getUTCMonth() + 1)) {
+      const mo = d.getUTCMonth(), every = years ? (W < 560 ? 24 : 12) : (W < 560 ? 6 : 3);
+      if (years ? (mo !== 0 || (d.getUTCFullYear() % (every / 12))) : mo % every !== 0) continue;
+      const xx = x(d.getTime());
+      if (xx < W - R - 20) svg += `<text x="${xx}" y="${H - 8}" text-anchor="middle">${years ? d.getUTCFullYear() : MON[mo] + " '" + String(d.getUTCFullYear()).slice(2)}</text>`;
+    }
+    wk.forEach((w, i) => {
+      const xx = x(w.start), hb = Math.min(w.b / top, 1) * half, hs = Math.min(w.s / top, 1) * half;
+      svg += `<g class="wk" data-i="${i}">`;
+      const lab = [];
+      if (w.b > top) lab.push(`<text class="tn" x="${(xx + bw / 2).toFixed(1)}" y="${(mid - half + 12).toFixed(1)}" text-anchor="middle" style="fill:var(--bg);font-weight:600">${w.b}</text>`);
+      if (w.s > top) lab.push(`<text class="tn" x="${(xx + bw / 2).toFixed(1)}" y="${(mid + half - 4).toFixed(1)}" text-anchor="middle" style="fill:var(--bg);font-weight:600">${w.s}</text>`);
+      if (w.b) svg += `<rect x="${xx.toFixed(1)}" y="${(mid - hb).toFixed(1)}" width="${bw.toFixed(1)}" height="${hb.toFixed(1)}" fill="var(--buy)"/>`;
+      if (w.s) svg += `<rect x="${xx.toFixed(1)}" y="${(mid + 1).toFixed(1)}" width="${bw.toFixed(1)}" height="${hs.toFixed(1)}" fill="var(--sell)"/>`;
+      svg += lab.join('') + `<rect class="hit" x="${xx.toFixed(1)}" y="${T}" width="${Math.max(bw, 3).toFixed(1)}" height="${H - T - B}"/></g>`;
+    });
+    svg += `</svg>`;
+    box.innerHTML = svg + `<div class="chart-legend"><span><i style="background:var(--buy)"></i>Buys (bars up)</span><span><i style="background:var(--sell)"></i>Sells (bars down)</span><span>Each bar is one week${peak > top ? ' · very busy weeks are cut short and labelled with their number' : ''} · ${plural(list.length, 'trade')} shown · hover a bar for details</span></div>`;
+    const s = $('svg', box);
+    s.addEventListener('mousemove', (e) => {
+      const g = e.target.closest('.wk'); if (!g) return hideTip();
+      const w = wk[+g.dataset.i], d = new Date(w.start).toISOString().slice(0, 10);
+      showTip(`<span class="tip-h">Week of ${date(d, 'y')}</span><span style="color:var(--buy)">${plural(w.b, 'buy')}</span> and <span style="color:var(--sell)">${plural(w.s, 'sell')}</span> made that week.`, e.clientX, e.clientY);
+    });
+    s.addEventListener('mouseleave', hideTip);
+  }
+
   /* Days-to-report histogram with y-axis and a labelled 45-day line. */
   function daysChart(box, trades, whoText) {
     trades = trades.filter((t) => t.days != null);
@@ -223,15 +281,15 @@
       svg += `<text class="tn" x="${L + i * bw + bw / 2}" y="${H - B + 18}" text-anchor="middle">${bw < 50 ? (b.b > 900 ? '91+' : b.a) : b.l}</text></g>`;
     });
     const lx = L + 5 * bw;
-    svg += `<line x1="${lx}" x2="${lx}" y1="${T - 10}" y2="${H - B}" stroke="var(--brass)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${lx + 6}" y="${T - 2}" style="fill:var(--brass);font-weight:500">45-day legal limit</text>`;
+    svg += `<line x1="${lx}" x2="${lx}" y1="${T - 10}" y2="${H - B}" stroke="var(--brass)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${lx + 6}" y="${T - 2}" style="fill:var(--brass);font-weight:500">45 days</text>`;
     svg += `<text x="${L + (W - L) / 2}" y="${H - 4}" text-anchor="middle">Days between the trade and the public report</text></svg>`;
-    box.innerHTML = svg + `<div class="chart-legend"><span><i style="background:var(--neutral)"></i>On time</span><span><i style="background:var(--amber)"></i>Close to the limit (40–45 days)</span><span><i style="background:var(--brass)"></i>Late (over 45 days)</span></div>`;
+    box.innerHTML = svg + `<div class="chart-legend"><span><i style="background:var(--neutral)"></i>Within 40 days</span><span><i style="background:var(--amber)"></i>40–45 days</span><span><i style="background:var(--brass)"></i>More than 45 days</span></div>`;
     const s = $('svg', box);
     s.addEventListener('mousemove', (e) => {
       const g = e.target.closest('.bin'); if (!g) return hideTip();
       const b = bins[+g.dataset.i];
       const span = b.b > 900 ? `more than 90 days` : `${b.a} to ${b.b} days`;
-      showTip(`<span class="tip-h">${plural(b.n, 'trade')}</span>${b.n === 1 ? 'was' : 'were'} reported ${span} after ${whoText} made ${b.n === 1 ? 'it' : 'them'}.${b.a > 45 ? '<br><span class="late">That is past the 45-day legal limit.</span>' : ''}`, e.clientX, e.clientY);
+      showTip(`<span class="tip-h">${plural(b.n, 'trade')}</span>${b.n === 1 ? 'was' : 'were'} reported ${span} after ${whoText} made ${b.n === 1 ? 'it' : 'them'}.${b.a > 45 ? '<br><span class="late">That is more than 45 days after the trade.</span>' : ''}`, e.clientX, e.clientY);
     });
     s.addEventListener('mouseleave', hideTip);
   }

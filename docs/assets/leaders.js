@@ -11,7 +11,7 @@
     const amax = act.length ? act[0][1].length : 1;
     $('#b-active').innerHTML = act.map(([id, ts], i) => `<li><span class="rank">${i + 1}</span><div class="grow">${C.who(C.byId[id], 36)}</div>${bar(ts.length, amax)}<span class="val"><b>${ts.length}</b>trades</span></li>`).join('') || '<li class="empty">No trades in this period.</li>';
     const lt = Object.entries(by).filter(([, ts]) => ts.length >= 3).map(([id, ts]) => [id, ts.filter((t) => t.days > 45).length, ts.filter(C.hasDays).length]).filter((x) => x[1] > 0).sort((a, b) => b[1] / b[2] - a[1] / a[2]).slice(0, 8);
-    $('#b-late').innerHTML = lt.map(([id, l, n], i) => `<li><span class="rank">${i + 1}</span><div class="grow">${C.who(C.byId[id], 36)}</div>${bar(l, n, 'var(--brass)')}<span class="val"><b class="late">${Math.round(l / n * 100)}%</b>${l} of ${n} late</span></li>`).join('') || '<li class="empty">No late reports in this period.</li>';
+    $('#b-late').innerHTML = lt.map(([id, l, n], i) => `<li><span class="rank">${i + 1}</span><div class="grow">${C.who(C.byId[id], 36)}</div>${bar(l, n, 'var(--brass)')}<span class="val"><b class="late">${Math.round(l / n * 100)}%</b>${l} of ${n} trades</span></li>`).join('') || '<li class="empty">No late reports in this period.</li>';
     for (const [el, side] of [['#b-buy', 'Buy'], ['#b-sell', 'Sell']]) {
       const g = {}; for (const t of list) if (t.type === side && t.asset === 'Stock') { (g[t.ticker] = g[t.ticker] || { t, n: 0, m: new Set() }).n++; g[t.ticker].m.add(t.member); }
       const r = Object.values(g).sort((a, b) => b.n - a.n || b.m.size - a.m.size).slice(0, 8), mx = r.length ? r[0].n : 1;

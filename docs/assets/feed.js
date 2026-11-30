@@ -13,14 +13,18 @@
   const prev = trades.filter((t) => C.ago(t.disclosed) >= 30 && C.ago(t.disclosed) < 60).length;
   const buys = in30.filter((t) => t.type === 'Buy').length, sells = in30.filter((t) => t.type === 'Sell').length;
   const dated = in30.filter(C.hasDays);
-  const late = dated.filter((t) => t.days > 45).length;
+  const lateT = dated.filter((t) => t.days > 45), late = lateT.length;
+  const byFiling = {}; for (const t of lateT) (byFiling[t.url] = byFiling[t.url] || []).push(t);
+  const lateFilings = Object.keys(byFiling).length;
+  const biggest = Object.values(byFiling).sort((a, b) => b.length - a.length)[0];
+  const oneNote = biggest && late >= 10 && biggest.length / late >= 0.5 ? ` ${biggest.length} of these are from one filing by ${C.esc(C.byId[biggest[0].member].name)}.` : '';
   const mem = new Set(in30.map((t) => t.member)).size;
   const diff = in30.length - prev;
   $('#stats').innerHTML = [
     ['Trades disclosed', `${in30.length}`, `in the last 30 days. ${diff === 0 ? 'Same as' : diff > 0 ? `Up from ${prev}` : `Down from ${prev}`} the 30 days before.`],
     ['Members who traded', `${mem}`, 'reported at least one trade in the last 30 days'],
     ['Buys vs sells', `${Math.round(buys / Math.max(1, buys + sells) * 100)}%<small>buys</small>`, `<div class="split" title="${buys} buys, ${sells} sells"><i style="width:${buys / Math.max(1, buys + sells) * 100}%;background:var(--buy)"></i><i style="flex:1;background:var(--sell)"></i></div><div style="margin-top:8px">${buys} buys · ${sells} sells</div>`],
-    [`Filed late ${C.info('The STOCK Act requires members to report a trade within 45 days of making it. Late filers usually pay a small fine.')}`, `<span class="late">${late}</span><small>of ${dated.length}</small>`, `reported more than 45 days after the trade${dated.length < in30.length ? ` (${in30.length - dated.length} with unclear dates not counted)` : ''}`],
+    [`Reported after 45 days ${C.info('The STOCK Act asks members to report a trade within 45 days of making it. We only show the dates in the filings; a later report can have legitimate reasons.')}`, `<span class="late">${late}</span><small>of ${dated.length}</small>`, `trades reported more than 45 days after the trade, in ${C.plural(lateFilings, 'filing')}.${oneNote}${dated.length < in30.length ? ` ${in30.length - dated.length} with unclear dates not counted.` : ''}`],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
   // ---- filters ----
@@ -96,7 +100,7 @@
       <div class="mix">${b ? `<b class="b">${b}</b> buy${b > 1 ? 's' : ''}` : ''}${b && s ? '<br>' : ''}${s ? `<b class="s">${s}</b> sell${s > 1 ? 's' : ''}` : ''}${x ? `${b || s ? '<br>' : ''}<b>${x}</b> exchange${x > 1 ? 's' : ''}` : ''}</div>
       <div data-l="Total amount"><span class="amt" data-tip="${C.esc(`<span class='tip-h'>${tot.text} in total</span>The sum of the ranges for these ${g.length} trades. ${tot.tip}`)}"><span class="num">${tot.open ? tot.text.replace(' to ', '–') : C.money(tot.lo) + '–' + C.money(tot.hi)}</span></span></div>
       <div class="date" data-l="Traded"><span class="num">${C.date(traded[0])}</span>${traded[0] !== traded[traded.length - 1] ? `<small>to ${C.date(traded[traded.length - 1])}</small>` : ''}</div>
-      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin == null ? 'Unclear' : dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} late</small>` : ''}</div>
+      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin == null ? 'Unclear' : dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} over 45 days</small>` : ''}</div>
       ${chev}</div>
       <div class="kids" id="${id}">${g.map((t) => single(t, m, true)).join('')}</div>`;
   }
