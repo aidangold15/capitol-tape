@@ -1,0 +1,19 @@
+name: Private cross-check (Bargo)
+# Compares our House trades with Bargo's free API. Prints counts and official filing IDs only.
+on:
+  workflow_dispatch:
+  push:
+    branches: [real-data]
+    paths: [scripts/bargo_check.py, .github/workflows/bargo-check.yml, docs/data/meta.json]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - run: python scripts/bargo_check.py

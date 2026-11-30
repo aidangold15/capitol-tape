@@ -58,15 +58,7 @@ def main(first=2020):
                         t["dateIssue"] = True   # trade date after the report, or 10+ years before: a typo in the filing
                         t["days"] = None
                 trades.append(t)
-    # Amendments repeat trades from earlier filings: keep the first time each trade was disclosed.
-    seen, kept = {}, []
-    for t in sorted(trades, key=lambda t: (t["disclosed"], t["id"])):
-        k = (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"])
-        if k in seen and "amend" in (t["status"] or "").lower():
-            report["duplicates_from_amendments"] += 1
-            continue
-        seen[k] = 1
-        kept.append(t)
+    kept = reconcile(trades, report)
     fix_names(kept)
     report["transactions"] = len(kept)
     for t in kept:
@@ -86,6 +78,61 @@ def main(first=2020):
     print(json.dumps(rep["counts"], indent=1))
     print("not matched to a member:", sum(unmatched.values()), list(unmatched)[:10])
     print("unreadable:", len(unreadable), unreadable[:10])
+
+
+def reconcile(trades, report):
+    """Handle amendments and repeat reports so each trade is shown once.
+
+    - Same trade (member, asset, date, type, amount, owner) in a LATER filing: keep the first report,
+      mark it amended if the later one is an amendment, and remember every filing it appears in.
+    - Amendment that changes a trade's amount or owner (same member, asset, date, type): the corrected
+      version replaces the original; both filings are linked.
+    - "Deleted" in an amendment: the member withdrew the trade; drop it and the original.
+    - Repeats inside ONE filing are real separate trades (checked against the PDFs) and are kept.
+    """
+    full = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"])
+    loose = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"])
+    out, by_full, by_loose = [], {}, {}
+    for t in sorted(trades, key=lambda t: (t["disclosed"], t["id"])):
+        st = (t.get("status") or "").lower()
+        t["filings"] = [t["url"]]
+        if st.startswith("deleted"):
+            for k in (full(t),):
+                for old in by_full.pop(k, []):
+                    old["_drop"] = True
+                    report["deleted_by_amendment"] += 1
+            report["deleted_rows_in_amendments"] += 1
+            continue
+        prev = [o for o in by_full.get(full(t), []) if o["docId"] != t["docId"] and not o.get("_drop")]
+        if prev:
+            o = prev[0]
+            if t["url"] not in o["filings"]:
+                o["filings"].append(t["url"])
+            if st.startswith("amend"):
+                o["amended"] = True
+                report["amended_same_as_original"] += 1
+            else:
+                o["refiled"] = True
+                report["reported_again_in_later_filing"] += 1
+            continue
+        if st.startswith("amend"):
+            olds = [o for o in by_loose.get(loose(t), []) if o["docId"] != t["docId"] and not o.get("_drop")]
+            if olds:
+                o = olds[0]
+                o["_drop"] = True
+                t["filings"] = o["filings"] + [t["url"]]
+                t["disclosed"], t["days"], t["firstUrl"] = o["disclosed"], o.get("days"), o["url"]
+                report["amended_with_corrections"] += 1
+            else:
+                report["amended_new_trades"] += 1
+            t["amended"] = True
+        out.append(t)
+        by_full.setdefault(full(t), []).append(t)
+        by_loose.setdefault(loose(t), []).append(t)
+    kept = [t for t in out if not t.get("_drop")]
+    same_filing = Counter(full(t) + (t["docId"],) for t in kept)
+    report["repeat_rows_within_one_filing_kept"] = sum(v - 1 for v in same_filing.values() if v > 1)
+    return kept
 
 
 WEIRD = re.compile(r"(^[a-z])|([a-z][A-Z])|(\b[A-Z][a-z]*[A-Z][a-z])")

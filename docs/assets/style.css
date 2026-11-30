@@ -353,3 +353,12 @@ a.tk:hover, a:hover > .tk { color: var(--brass); }
 .tv-credit { padding: 8px 16px 10px; font-size: 13px; color: var(--text-3); border-top: 1px solid var(--line); }
 .tv-credit a { color: var(--text-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .tl-under { border-top: 1px solid var(--line); padding: 14px 16px 12px; }
+
+.side.Exchange { color: var(--text-2); background: var(--surface-3); }
+.badge.amend { color: var(--text-2); border: 1px solid var(--line-2); margin-left: 8px; font-size: 13px; padding: 1px 7px; }
+.badge.amend:hover { color: var(--text); border-color: var(--text-3); }
+.paper-row { color: var(--text-2); }
+.paper-row a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.paper-tag { display: inline-flex; align-items: center; gap: 8px; }
+.paper-tag i { width: 24px; height: 28px; border-radius: 3px; border: 1.5px solid var(--text-3); position: relative; flex: none; }
+.paper-tag i::after { content: ''; position: absolute; left: 4px; right: 4px; top: 7px; height: 1.5px; background: var(--text-3); box-shadow: 0 5px 0 var(--text-3), 0 10px 0 var(--text-3); }

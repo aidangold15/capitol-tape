@@ -7,17 +7,19 @@
   const qp = new URLSearchParams(location.search).get('q'); if (qp) st.q = qp.toLowerCase();
 
   // ---- stat cards (last 30 days) ----
-  const in30 = D.trades.filter((t) => C.ago(t.disclosed) < 30);
-  const prev = D.trades.filter((t) => C.ago(t.disclosed) >= 30 && C.ago(t.disclosed) < 60).length;
-  const buys = in30.filter((t) => t.type === 'Buy').length, sells = in30.length - buys;
-  const late = in30.filter((t) => t.days > 45).length;
+  const trades = D.trades.filter(C.isTrade);
+  const in30 = trades.filter((t) => C.ago(t.disclosed) < 30);
+  const prev = trades.filter((t) => C.ago(t.disclosed) >= 30 && C.ago(t.disclosed) < 60).length;
+  const buys = in30.filter((t) => t.type === 'Buy').length, sells = in30.filter((t) => t.type === 'Sell').length;
+  const dated = in30.filter(C.hasDays);
+  const late = dated.filter((t) => t.days > 45).length;
   const mem = new Set(in30.map((t) => t.member)).size;
   const diff = in30.length - prev;
   $('#stats').innerHTML = [
     ['Trades disclosed', `${in30.length}`, `in the last 30 days. ${diff === 0 ? 'Same as' : diff > 0 ? `Up from ${prev}` : `Down from ${prev}`} the 30 days before.`],
     ['Members who traded', `${mem}`, 'reported at least one trade in the last 30 days'],
-    ['Buys vs sells', `${Math.round(buys / in30.length * 100)}%<small>buys</small>`, `<div class="split" title="${buys} buys, ${sells} sells"><i style="width:${buys / in30.length * 100}%;background:var(--buy)"></i><i style="flex:1;background:var(--sell)"></i></div><div style="margin-top:8px">${buys} buys · ${sells} sells</div>`],
-    [`Filed late ${C.info('The STOCK Act requires members to report a trade within 45 days of making it. Late filers usually pay a small fine.')}`, `<span class="late">${late}</span><small>of ${in30.length}</small>`, 'reported more than 45 days after the trade'],
+    ['Buys vs sells', `${Math.round(buys / Math.max(1, buys + sells) * 100)}%<small>buys</small>`, `<div class="split" title="${buys} buys, ${sells} sells"><i style="width:${buys / Math.max(1, buys + sells) * 100}%;background:var(--buy)"></i><i style="flex:1;background:var(--sell)"></i></div><div style="margin-top:8px">${buys} buys · ${sells} sells</div>`],
+    [`Filed late ${C.info('The STOCK Act requires members to report a trade within 45 days of making it. Late filers usually pay a small fine.')}`, `<span class="late">${late}</span><small>of ${dated.length}</small>`, `reported more than 45 days after the trade${dated.length < in30.length ? ` (${in30.length - dated.length} with unclear dates not counted)` : ''}`],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
   // ---- filters ----
@@ -39,19 +41,21 @@
 
   function match(t) {
     const m = C.byId[t.member];
+    if (!m) return false;
+    if (t.kind === 'paper') return st.side === 'all' && st.min === 0 && C.ago(t.disclosed) < st.period && (st.chamber === 'all' || m.chamber === st.chamber) && (st.party === 'all' || m.party === st.party) && (!st.q || m.name.toLowerCase().includes(st.q));
     if (st.chamber !== 'all' && m.chamber !== st.chamber) return false;
     if (st.party !== 'all' && m.party !== st.party) return false;
     if (st.side !== 'all' && t.type !== st.side) return false;
     if (st.asset === 'stocks' && t.asset !== 'Stock') return false;
     if (!['stocks', 'all'].includes(st.asset) && t.asset !== st.asset) return false;
-    if (t.amountHi < st.min) return false;
+    if ((t.amountHi ?? Infinity) < st.min) return false;
     if (C.ago(t.disclosed) >= st.period) return false;
     if (st.q && !(m.name + ' ' + (t.ticker || '') + ' ' + t.company).toLowerCase().includes(st.q)) return false;
     return true;
   }
   function groups(list) {
     const g = new Map();
-    for (const t of list) { const k = t.member + '|' + t.disclosed; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
+    for (const t of list) { const k = t.kind === 'paper' ? t.id : t.member + '|' + t.disclosed; if (!g.has(k)) g.set(k, []); g.get(k).push(t); }
     return [...g.values()];
   }
 
@@ -62,16 +66,23 @@
       <div class="full">${C.stock(t)}</div>
       <div>${C.side(t)}</div>
       <div data-l="Amount">${C.amount(t)}</div>
-      <div class="date" data-l="Traded"><span class="num">${C.date(t.traded)}</span></div>
+      <div class="date" data-l="Traded"><span class="num">${C.date(t.traded)}</span>${C.amended(t) ? `<small>${C.amended(t)}</small>` : ''}</div>
       <div class="date r" data-l="Days to report">${C.days(t)}</div>
+      <div></div></div>`;
+  }
+  function paper(t, m) {
+    return `<div class="row paper-row">
+      <div class="full">${C.who(m, 36)}</div>
+      <div class="full" style="grid-column: span 5"><span class="paper-tag"><i aria-hidden="true"></i><span>Paper filing · <a href="${C.esc(t.url)}" target="_blank" rel="noopener">view original ↗</a> <span class="c3" data-tip="This report was filed on paper and published as a scanned image, so we can’t read its trades automatically. Open the original to see them.">(not read automatically)</span></span></span></div>
       <div></div></div>`;
   }
   function row(g, i) {
     const m = C.byId[g[0].member];
+    if (g[0].kind === 'paper') return paper(g[0], m);
     if (g.length === 1) return single(g[0], m).replace('<div class="date" data-l="Traded">', `<div class="date" data-l="Traded">`) ;
-    const b = g.filter((t) => t.type === 'Buy').length, s = g.length - b;
+    const b = g.filter((t) => t.type === 'Buy').length, s = g.filter((t) => t.type === 'Sell').length, x = g.length - b - s;
     const tks = [...new Set(g.map((t) => t.ticker).filter(Boolean))];
-    const lo = g.reduce((a, t) => a + (t.amountLo || 0), 0), hi = g.reduce((a, t) => a + (t.amountHi ?? t.amountLo ?? 0), 0);
+    const tot = C.sumRange(g);
     const lateN = g.filter((t) => t.days > 45).length;
     const dd = g.map((t) => t.days).filter((x) => x != null); const dmin = dd.length ? Math.min(...dd) : null, dmax = dd.length ? Math.max(...dd) : null;
     const traded = g.map((t) => t.traded).sort();
@@ -79,17 +90,18 @@
     return `<div class="row grp" data-k="${id}" role="button" tabindex="0" aria-expanded="false">
       <div class="full">${C.who(m, 36)}</div>
       <div class="full"><div class="stock"><span class="logos">${tks.slice(0, 3).map((x) => C.logo(x, 24)).join('')}</span><div class="stock-t col"><b style="font-weight:600;white-space:nowrap">${g.length} trades</b><span class="co">${tks.slice(0, 3).join(', ')}${tks.length > 3 ? ` +${tks.length - 3} more` : ''}</span></div></div></div>
-      <div class="mix">${b ? `<b class="b">${b}</b> buy${b > 1 ? 's' : ''}` : ''}${b && s ? '<br>' : ''}${s ? `<b class="s">${s}</b> sell${s > 1 ? 's' : ''}` : ''}</div>
-      <div data-l="Total amount"><span class="amt" data-tip="${C.esc(`<span class='tip-h'>${C.full(lo)} to ${C.full(hi)} in total</span>The sum of the ranges for these ${g.length} trades.`)}"><span class="num">${C.money(lo)}–${C.money(hi)}</span></span></div>
+      <div class="mix">${b ? `<b class="b">${b}</b> buy${b > 1 ? 's' : ''}` : ''}${b && s ? '<br>' : ''}${s ? `<b class="s">${s}</b> sell${s > 1 ? 's' : ''}` : ''}${x ? `${b || s ? '<br>' : ''}<b>${x}</b> exchange${x > 1 ? 's' : ''}` : ''}</div>
+      <div data-l="Total amount"><span class="amt" data-tip="${C.esc(`<span class='tip-h'>${tot.text} in total</span>The sum of the ranges for these ${g.length} trades. ${tot.tip}`)}"><span class="num">${tot.open ? tot.text.replace(' to ', '–') : C.money(tot.lo) + '–' + C.money(tot.hi)}</span></span></div>
       <div class="date" data-l="Traded"><span class="num">${C.date(traded[0])}</span>${traded[0] !== traded[traded.length - 1] ? `<small>to ${C.date(traded[traded.length - 1])}</small>` : ''}</div>
-      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin == null ? '?' : dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} late</small>` : ''}</div>
+      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin == null ? 'Unclear' : dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} late</small>` : ''}</div>
       ${chev}</div>
       <div class="kids" id="${id}">${g.map((t) => single(t, m, true)).join('')}</div>`;
   }
 
   function render() {
     const list = D.trades.filter(match), gs = groups(list);
-    $('#count').textContent = `${C.plural(list.length, 'trade')} in ${C.plural(gs.length, 'filing')}`;
+    const np = list.filter((t) => t.kind === 'paper').length;
+    $('#count').textContent = `${C.plural(list.length - np, 'trade')} in ${C.plural(gs.length - np, 'filing')}${np ? ` · ${C.plural(np, 'paper filing')}` : ''}`;
     const shown = gs.slice(0, st.shown);
     // date separators by filing day
     let html = '', last = '';
@@ -116,7 +128,7 @@
   function rank(sideName, days) {
     const g = {};
     for (const t of D.trades) {
-      if (t.type !== sideName || t.asset !== 'Stock' || C.ago(t.disclosed) >= days) continue;
+      if (!C.isTrade(t) || t.type !== sideName || t.asset !== 'Stock' || C.ago(t.disclosed) >= days) continue;
       (g[t.ticker] = g[t.ticker] || { t, n: 0, m: new Set() }).n++; g[t.ticker].m.add(t.member);
     }
     return Object.values(g).sort((a, b) => b.n - a.n || b.m.size - a.m.size).slice(0, 5);
@@ -130,7 +142,7 @@
     drawRank(el, sec.dataset.rank, 30);
   });
   const fil = new Map();
-  for (const t of D.trades) { const k = t.member + t.disclosed; if (!fil.has(k)) fil.set(k, { m: C.byId[t.member], d: t.disclosed, n: 0 }); fil.get(k).n++; }
-  $('#filers').innerHTML = [...fil.values()].slice(0, 5).map((f) => `<li><div class="grow">${C.who(f.m, 36, { sub: `${C.plural(f.n, 'trade')} · <span class="party ${f.m.party}">${C.seat(f.m)}</span>` })}</div><span class="val">${C.date(f.d)}</span></li>`).join('');
+  for (const t of D.trades) { if (!C.byId[t.member]) continue; const k = t.member + t.disclosed; if (!fil.has(k)) fil.set(k, { m: C.byId[t.member], d: t.disclosed, n: 0, p: 0 }); C.isTrade(t) ? fil.get(k).n++ : fil.get(k).p++; }
+  $('#filers').innerHTML = [...fil.values()].slice(0, 5).map((f) => `<li><div class="grow">${C.who(f.m, 36, { sub: `${f.n ? C.plural(f.n, 'trade') : 'Paper filing'} · <span class="party ${f.m.party}">${C.seat(f.m)}</span>` })}</div><span class="val">${C.date(f.d)}</span></li>`).join('');
   });
 })();

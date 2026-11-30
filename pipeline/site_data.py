@@ -20,7 +20,7 @@ import requests
 
 SRC = Path("data_cache/house")
 OUT = Path("docs/data")
-KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue"]
+KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings"]
 
 
 SUFFIX = re.compile(r"(\s*[-,]?\s*(Class [A-C]\s*)?(Common Stock|Common Shares|Ordinary Shares|Common units?.*|American Depositary Shares.*|American Depository Shares.*|ADR|ADS|Sponsored ADR.*|New Common Stock|Common Sto?c?k?)\s*)+$", re.I)
@@ -36,6 +36,12 @@ def clean_name(n):
 def slim(t):
     r = {k: t.get(k) for k in KEEP}
     r["company"] = clean_name(r.get("company"))
+    if len(r.get("filings") or []) < 2:
+        r.pop("filings", None)
+    if not r.get("partial"):
+        r.pop("partial", None)
+    if not r.get("amended"):
+        r.pop("amended", None)
     if t.get("asset") == "Option" and t.get("description"):
         r["detail"] = t["description"][:80]
     return {k: v for k, v in r.items() if v is not None}
@@ -75,8 +81,16 @@ def main(check_logos=True):
     for tk, ts in by_t.items():
         safe = tk.replace("/", "_")
         (OUT / "t" / f"{safe}.json").write_text(json.dumps(ts, separators=(",", ":")))
+    paper = json.loads((SRC / "paper.json").read_text())
+    paper_by_m = defaultdict(list)
+    for p in sorted(paper, key=lambda p: p["filed"], reverse=True):
+        rec = {"kind": "paper", "member": p["member"], "disclosed": p["filed"], "url": p["url"], "id": "P" + p["docId"], "chamber": "House"}
+        paper_by_m[p["member"]].append(rec)
+    for m, ps in paper_by_m.items():
+        (OUT / "m" / f"{m}.json").write_text(json.dumps(by_m.get(m, []) + ps, separators=(",", ":")))
     cutoff = (today - timedelta(days=365)).isoformat()
-    recent = [slim(t) for t in trades if t["disclosed"] >= cutoff]
+    recent = [slim(t) for t in trades if t["disclosed"] >= cutoff] + [p for ps in paper_by_m.values() for p in ps if p["disclosed"] >= cutoff]
+    recent.sort(key=lambda t: (t["disclosed"], t["id"]), reverse=True)
     (OUT / "recent.json").write_text(json.dumps(recent, separators=(",", ":")))
 
     names = defaultdict(Counter)
@@ -96,13 +110,15 @@ def main(check_logos=True):
     mem = {}
     for bio, m in members.items():
         ts = by_m.get(bio, [])
+        fil = {t["url"] for t in ts} | {p["url"] for p in paper_by_m.get(bio, [])}
         mem[bio] = {**{k: m[k] for k in ("name", "chamber", "party", "state", "district", "since", "until", "committees")},
-                    "id": bio, "n": len(ts), "last": ts[0]["disclosed"] if ts else None}
+                    "id": bio, "n": len(ts), "filings": len(fil), "paper": len(paper_by_m.get(bio, [])),
+                    "last": max([t["disclosed"] for t in ts] + [p["disclosed"] for p in paper_by_m.get(bio, [])] or [None])}
     (OUT / "members.json").write_text(json.dumps(mem, separators=(",", ":")))
     report = json.loads((SRC / "report.json").read_text())
     meta = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "today": today.isoformat(),
             "chambers": ["House"], "from": "2020-01-01", "trades": len(trades), "members": len(mem),
-            "paperFilings": report["counts"].get("filings_paper", 0)}
+            "paperFilings": report["counts"].get("filings_paper", 0), "counts": report["counts"]}
     (OUT / "meta.json").write_text(json.dumps(meta))
     print(json.dumps(meta), "| recent:", len(recent), "| tickers:", len(tickers))
 

@@ -39,7 +39,7 @@
   const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
   const place = (m) => (m.chamber === 'House' ? `${STATES[m.state] || m.state}, ${m.district ? ord(m.district) + ' District' : 'At-large'}` : `${STATES[m.state] || m.state}, U.S. Senate`);
   const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const h = s.length >> 1; return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2); };
-  const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+  const plural = (n, w, p) => `${Number(n).toLocaleString('en-US')} ${n === 1 ? w : (p || w + 's')}`;
   const verb = (t) => (t.type === 'Buy' ? 'Bought' : t.type === 'Sell' ? 'Sold' : 'Exchanged');
   const OWNER = { Self: 'the member', Spouse: 'their spouse', Joint: 'the member and spouse jointly', Child: 'a dependent child' };
 
@@ -67,7 +67,24 @@
     if (!LOGOS_ON || (D.noLogo || []).includes(ticker)) return mono;
     return `<span class="logo img logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
   }
-  const side = (t) => `<span class="side ${t.type}">${t.type}</span>`;
+  const SIDE_TIP = {
+    Buy: 'Bought this asset.',
+    Sell: 'Sold all of this holding.',
+    Partial: 'Sold part of this holding, not all of it.',
+    Exchange: 'Swapped one holding for another, for example shares received in a merger. Not a buy or a sell.',
+  };
+  const sideKey = (t) => (t.type === 'Sell' && t.partial ? 'Partial' : t.type);
+  const side = (t) => `<span class="side ${t.type}" data-tip="${esc(SIDE_TIP[sideKey(t)] || '')}">${t.type === 'Sell' && t.partial ? 'Partial sale' : t.type}</span>`;
+  const amended = (t) => (t.amended || (t.filings && t.filings.length > 1)
+    ? `<a class="badge amend" href="${esc(t.filings ? t.filings[t.filings.length - 1] : t.url)}" target="_blank" rel="noopener" data-tip="${esc(t.amended ? 'The member filed an amendment for this trade. We show it once. Click for the latest filing; the original is linked from the report date.' : 'This trade was reported again in a later filing. We show it once and count days from the first report.')}">${t.amended ? 'Amended' : 'Re-filed'}</a>` : '');
+  const isTrade = (t) => t.kind !== 'paper';
+  const hasDays = (t) => t.days != null;
+  const sumRange = (ts) => {
+    const lo = ts.reduce((a, t) => a + (t.amountLo || 0), 0), open = ts.filter((t) => t.amountLo != null && t.amountHi == null).length;
+    const hi = ts.reduce((a, t) => a + (t.amountHi ?? t.amountLo ?? 0), 0);
+    return { lo, hi, open, text: `${money(lo)} to ${open ? 'over ' : ''}${money(hi)}`,
+      tip: `Members only report each trade as a range, so the true total is somewhere in between.${open ? ` ${plural(open, 'trade was', 'trades were')} reported as “over $50,000,000”, which has no upper limit, so the top figure is a minimum.` : ''}` };
+  };
   function stock(t, size, opts = {}) {
     const name = t.ticker ? `<a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a>` : '';
     const co = t.detail ? `${t.company} (${t.detail})` : t.company;
@@ -82,7 +99,7 @@
     return `<div class="rk">${logo(t.ticker, 32)}<div class="rk-t"><a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a><span class="co">${esc(t.company)}${sub ? ' · ' + sub : ''}</span></div></div>`;
   }
   function days(t) {
-    if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days.")}">?</span>`;
+    if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days. Not included in late-filing numbers.")}">Date unclear</span>`;
     const cls = t.days > 45 ? 'late' : t.days >= 40 ? 'near' : '';
     const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, ${t.days - 45} days past the 45-day legal limit.`
       : t.days >= 40 ? `Reported <b>${t.days} days</b> after the trade, close to the 45-day legal limit.` : `Reported <b>${t.days} days</b> after the trade. The legal limit is 45 days.`;
@@ -187,6 +204,7 @@
 
   /* Days-to-report histogram with y-axis and a labelled 45-day line. */
   function daysChart(box, trades, whoText) {
+    trades = trades.filter((t) => t.days != null);
     const bins = [[0, 9, '0–9'], [10, 19, '10–19'], [20, 29, '20–29'], [30, 39, '30–39'], [40, 45, '40–45'], [46, 60, '46–60'], [61, 90, '61–90'], [91, 9999, '91+']].map(([a, b, l]) => ({ a, b, l, n: trades.filter((t) => t.days >= a && t.days <= b).length }));
     const W = Math.max(280, box.clientWidth), H = 236, L = 34, B = 46, T = 26;
     const max = Math.max(1, ...bins.map((b) => b.n));
@@ -236,6 +254,6 @@
   function onResize(fn) { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fn, 150); }); }
 
   window.CT = { D, DAY, TODAY, byId, ready, $, $$, esc, money, range, full, fullRange, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
-    step, meter, amount, rankStock, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
+    step, meter, amount, rankStock, amended, isTrade, hasDays, sumRange, sideKey, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
   chrome();
 })();
