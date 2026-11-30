@@ -25,9 +25,11 @@ UA = {"User-Agent": "capitol-tape/0.1 (+https://github.com/aidangold15/capitol-t
 CACHE = Path("data_cache/house")
 
 DATE_RE = re.compile(r"^\d{1,2}/\d{1,2}/\d{4}$")
-TICKER_RE = re.compile(r"\(([A-Z][A-Z0-9.\-/]{0,9})\)")
+TICKER_RE = re.compile(r"\(([A-Za-z][A-Za-z0-9.\-/$]{0,9})\)\s*(?:\[[A-Za-z]{2}\])?")
+TICKER_STRICT_RE = re.compile(r"\(([A-Za-z][A-Za-z0-9.\-/$]{0,9})\)\s*\[[A-Za-z]{2}\]")
+VALID_TYPE_RE = re.compile(r"^(P|S|E)(\s*\(partial\))?$", re.I)
 EXCH_TICKER_RE = re.compile(r"\b(?:NYSE|NASDAQ|NYSEARCA|NYSEAMERICAN|BATS|CBOE|OTC)\s*:\s*([A-Z][A-Z0-9.\-]{0,9})\b")
-TYPE_RE = re.compile(r"\[([A-Z]{2})\]")
+TYPE_RE = re.compile(r"\[([A-Za-z]{2})\]")
 SUBFIELD_RE = re.compile(r"^[A-Z]\x00")          # labels like "F\0\0\0\0 S\0\0: New" (glyphs missing from font)
 SUBLABELS = ("FILING STATUS", "SUBHOLDING OF", "DESCRIPTION", "LOCATION", "COMMENTS")
 ENDLABELS = ("* FOR THE COMPLETE LIST", "I CERTIFY", "INITIAL PUBLIC OFFERING", "ASSET CLASS DETAILS", "DIGITALLY SIGNED", "CERTIFICATION AND SIGNATURE")
@@ -133,6 +135,10 @@ def _amount(text):
         for lo, hi in AMOUNTS:
             if lo == nums[0]:
                 return lo, hi
+    exact = re.findall(r"\$([\d,]+(?:\.\d+)?)", text)
+    if len(exact) == 1:  # a few filers give an exact amount instead of a range
+        v = round(float(exact[0].replace(",", "")))
+        return v, v
     return None, None
 
 
@@ -167,7 +173,9 @@ def parse_pdf(path):
                 first = (cells.get("asset") or "")
                 if any(x in cells.get("gains", "").upper() for x in ("GAINS", "$200?")) or cells.get("type", "").upper().startswith("TYPE"):
                     continue  # repeated header fragments
-                if DATE_RE.match(cells.get("date", "").split(" ")[0] or "") and cells.get("type"):
+                ttype = re.sub(r"\s*\d{1,2}/\d{1,2}/\d{4}.*$", "", cells.get("type", "")).strip()
+                if DATE_RE.match(cells.get("date", "").split(" ")[0] or "") and VALID_TYPE_RE.match(ttype) \
+                        and not SUBFIELD_RE.match(first) and not first.upper().startswith(SUBLABELS):
                     cur = {k: cells.get(k, "") for k in ("owner", "asset", "type", "date", "notif", "amount")}
                     cur["sub"] = []
                     cur["_open"] = True
@@ -204,8 +212,8 @@ def parse_pdf(path):
 def _clean(tx):
     asset = re.sub(r"\s+", " ", tx["asset"]).strip()
     code = TYPE_RE.findall(asset)
-    code = code[-1] if code else ""
-    m = TICKER_RE.findall(asset)
+    code = code[-1].upper() if code else ""
+    m = TICKER_STRICT_RE.findall(asset) or [x for x in TICKER_RE.findall(asset) if x.upper() == x or len(x) <= 5]
     ticker = m[-1] if m else None
     if not ticker:
         m2 = EXCH_TICKER_RE.findall(asset)
@@ -213,6 +221,7 @@ def _clean(tx):
     name = TYPE_RE.sub("", asset)
     if ticker:
         name = name.replace(f"({ticker})", "")
+        ticker = ticker.upper()  # some older filings render capitals with lowercase glyphs, e.g. "(NVda)"
     name = re.sub(r"\b(?:NYSE|NASDAQ|NYSEARCA|NYSEAMERICAN|BATS|CBOE|OTC)\s*:\s*[A-Z.\-]+", "", name)
     name = re.sub(r"\s+-\s+(Common Stock|Ordinary Shares|Class [A-C] (Common )?(Stock|Shares)|Common Shares).*$", "", name, flags=re.I)
     name = re.sub(r"\s+", " ", name).strip(" -,")

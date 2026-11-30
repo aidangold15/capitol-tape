@@ -1,8 +1,9 @@
 """Parse every downloaded House PTR (2020 on), match members, and write data_cache/house/trades.json
 plus a coverage report. Nothing here is published until the spot-check passes."""
 import json
+import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
@@ -56,6 +57,7 @@ def main(first=2020):
             continue
         seen[k] = 1
         kept.append(t)
+    fix_names(kept)
     report["transactions"] = len(kept)
     for t in kept:
         if t["asset"] == "Stock" and not t["ticker"]: report["stock_without_ticker"] += 1
@@ -74,6 +76,26 @@ def main(first=2020):
     print(json.dumps(rep["counts"], indent=1))
     print("not matched to a member:", sum(unmatched.values()), list(unmatched)[:10])
     print("unreadable:", len(unreadable), unreadable[:10])
+
+
+WEIRD = re.compile(r"(^[a-z])|([a-z][A-Z])|(\b[A-Z][a-z]*[A-Z][a-z])")
+
+
+def fix_names(trades):
+    """Older filings garble capital letters ("NVIdIa Corporation"). Use the cleanest name seen for the same ticker."""
+    names = defaultdict(Counter)
+    for t in trades:
+        if t["ticker"]:
+            names[t["ticker"]][t["company"]] += 1
+    best = {}
+    for tk, c in names.items():
+        clean = [(n, k) for n, k in c.items() if not WEIRD.search(n)]
+        best[tk] = max(clean or c.items(), key=lambda x: x[1])[0]
+    for t in trades:
+        if t["ticker"] and t["ticker"] in best:
+            t["company"] = best[t["ticker"]]
+        elif WEIRD.search(t["company"] or ""):
+            t["company"] = " ".join(w[:1].upper() + w[1:] if w.islower() else w for w in t["company"].split())
 
 
 if __name__ == "__main__":
