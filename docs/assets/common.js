@@ -144,13 +144,13 @@
     const from = Date.parse(opts.from), to = TODAY;
     const list = trades.filter((t) => Date.parse(t.traded) >= from);
     const al = !!opts.align;
-    const W = Math.max(280, box.clientWidth), H = al ? 178 : 168, L = al ? 10 : 56, R = al ? 66 : 12, top = al ? 28 : 18, laneH = 54;
+    const W = Math.max(280, box.clientWidth), H = al ? 178 : 168, L = al ? 0 : 56, R = al ? Math.round(60 + W * 0.03) : 12, top = al ? 28 : 18, laneH = 54;
     const x = (s) => L + ((Date.parse(s) - from) / (to - from)) * (W - L - R);
     const lanes = { Buy: top + laneH / 2, Sell: top + laneH + laneH / 2 };
     const rad = (t) => [0, 3.5, 5, 6.5, 8, 10][step(t)];
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of trades">`;
     svg += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${top + laneH}" y2="${top + laneH}"/>`;
-    if (al) svg += `<text x="${W - R + 10}" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="${W - R + 10}" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
+    if (al) svg += `<text x="${W - R + 24}" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="${W - R + 24}" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
     else svg += `<text x="0" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="0" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
     // x-axis ticks
     const span = (to - from) / DAY, years = span > 900;

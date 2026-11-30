@@ -37,7 +37,7 @@
       save_image: false, calendar: false, support_host: 'https://www.tradingview.com' });
     box.appendChild(sc);
   }
-  const days = { '12M': 365, '60M': 1826 };
+  const days = { '12M': 367, '60M': 1864 }; // matches the span TradingView draws for each range
   const drawTl = () => C.timeline($('#tl'), all, { from: new Date(C.TODAY - days[r] * C.DAY).toISOString().slice(0, 10), showMember: true, align: true });
   $('#tl-toggle').addEventListener('click', (e) => { const btn = e.target.closest('button'); if (!btn || btn.dataset.r === r) return; r = btn.dataset.r; $('#tl-toggle').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === btn)); tv(); drawTl(); });
   tv(); drawTl(); C.onResize(drawTl);
