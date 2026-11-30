@@ -61,7 +61,7 @@ class Directory:
             for t in p["terms"]:
                 if t["type"] != "rep" or t["state"] != st:
                     continue
-                if not (t["start"] <= on_date <= _plus(t["end"], 60)):
+                if not (t["start"] <= on_date <= _plus(t["end"], 400)):  # final reports can come months after leaving
                     continue
                 cands.append((p, t))
         def name_ok(p):

@@ -1,0 +1,42 @@
+name: Update House trades
+# Daily: download new House trade filings, read them, and publish the site data (docs/data).
+on:
+  schedule:
+    - cron: "17 12 * * *"   # 12:17 UTC (7:17 am ET in winter)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: data-update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - name: Restore downloaded filings
+        uses: actions/cache/restore@v4
+        with:
+          path: data_cache
+          key: house-${{ github.run_id }}
+          restore-keys: house-
+      - name: Download new filings
+        run: python -m pipeline.fetch_house 2020
+      - name: Read filings and match members
+        run: python -m pipeline.build_house 2020
+      - name: Build site data
+        run: python -m pipeline.site_data
+      - name: Save downloaded filings
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data_cache
+          key: house-${{ github.run_id }}
+      - name: Publish
+        run: |
+          git add docs/data
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Update House trades $(date -u +%F)"
+          git push

@@ -8,6 +8,7 @@
 """
 import json
 import random
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -48,14 +49,17 @@ def main(n=50, seed=20261130):
         font = ImageFont.load_default()
     for i, t in enumerate(sample, 1):
         p = Path(f"data_cache/house/pdf/{t['year']}/{t['docId']}.pdf")
-        text = PdfReader(p).pages[t["page"]].extract_text() or ""
-        full = " ".join((pg.extract_text() or "") for pg in PdfReader(p).pages[:1])
+        reader = PdfReader(p)
+        text = " ".join((pg.extract_text() or "") for pg in reader.pages)   # whole filing (rows can wrap pages)
+        flat = re.sub(r"\s+", "", text).lower()                           # ignore line breaks; older filings garble capitals
+        full = reader.pages[0].extract_text() or ""
         m = members[t["member"]]
+        last = [w for w in re.sub(r"[.,]", " ", m["name"]).split() if w.lower() not in ("jr", "sr", "ii", "iii", "iv")][-1]
         checks = {
             "date": mdy(t["traded"]) in text or mdy(t["traded"]).lstrip("0").replace("/0", "/") in text,
-            "ticker": (f"({t['ticker']})" in text) if t["ticker"] else True,
-            "amount": money(t["amountLo"]) in text,
-            "member": m["name"].split()[-1].lower() in full.lower(),
+            "ticker": (f"({t['ticker'].lower()})" in flat) if t["ticker"] else True,
+            "amount": money(t["amountLo"]).lower() in flat,
+            "member": last.lower() in full.lower(),
         }
         rows.append({"n": i, "id": t["id"], "member": m["name"], "filed": t["disclosed"], "ticker": t["ticker"], "company": t["company"],
                      "type": t["type"], "owner": t["owner"], "traded": t["traded"], "amount": f"{money(t['amountLo'])}–{money(t['amountHi'])}",

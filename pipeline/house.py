@@ -58,7 +58,7 @@ def _get(url, tries=4):
 def index(year, refresh=False):
     """All PTR filings listed for a year: name, state/district, filing date, DocID."""
     path = CACHE / f"{year}FD.zip"
-    if refresh or not path.exists() or year >= date.today().year:
+    if refresh or not path.exists() or year >= date.today().year - 1:  # last year's list can still change
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(_get(f"{BASE}/financial-pdfs/{year}FD.zip"))
     z = zipfile.ZipFile(path)
@@ -164,7 +164,7 @@ def parse_pdf(path):
                 cells = {}
                 for w in l:
                     k = _col(w["x0"], cols)
-                    if DATE_RE.match(w["text"]) and k in ("type", "asset"):
+                    if DATE_RE.match(w["text"]) and k == "type":
                         k = "date" if "date" not in cells else "notif"   # dates drawn slightly left of their column
                     elif DATE_RE.match(w["text"]) and k == "date" and "date" in cells:
                         k = "notif"

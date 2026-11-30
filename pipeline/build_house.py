@@ -11,6 +11,7 @@ from pipeline import house
 from pipeline.members import Directory
 
 OUT = Path("data_cache/house")
+PARSER_VERSION = 3  # bump when pipeline/house.py parsing changes, so cached results are redone
 
 
 def main(first=2020):
@@ -33,8 +34,14 @@ def main(first=2020):
             if p is None:
                 report["filings_pdf_missing"] += 1
                 continue
+            cached = OUT / "parsed" / f"{f['DocID']}.json"
             try:
-                info, txs = house.parse_pdf(p)
+                if cached.exists() and cached.stat().st_mtime >= p.stat().st_mtime and json.loads(cached.read_text()).get("v") == PARSER_VERSION:
+                    info, txs = json.loads(cached.read_text())["data"]
+                else:
+                    info, txs = house.parse_pdf(p)
+                    cached.parent.mkdir(parents=True, exist_ok=True)
+                    cached.write_text(json.dumps({"v": PARSER_VERSION, "data": [info, txs]}))
             except Exception as e:  # noqa: BLE001
                 unreadable.append((f["DocID"], str(e)[:80])); report["filings_unreadable"] += 1
                 continue
@@ -47,6 +54,9 @@ def main(first=2020):
                           "disclosed": f["FilingDate"], "url": f["url"], "chamber": "House"})
                 if t["traded"]:
                     t["days"] = (date.fromisoformat(f["FilingDate"]) - date.fromisoformat(t["traded"])).days
+                    if t["days"] < 0 or t["days"] > 3650:
+                        t["dateIssue"] = True   # trade date after the report, or 10+ years before: a typo in the filing
+                        t["days"] = None
                 trades.append(t)
     # Amendments repeat trades from earlier filings: keep the first time each trade was disclosed.
     seen, kept = {}, []
@@ -64,7 +74,7 @@ def main(first=2020):
         if not t["traded"]: report["no_trade_date"] += 1
         if t["amountLo"] is None: report["no_amount"] += 1
         if t["type"] not in ("Buy", "Sell", "Exchange"): report["odd_type"] += 1
-        if t.get("days") is not None and t["days"] < 0: report["negative_days"] += 1
+        if t.get("dateIssue"): report["trade_date_unclear"] += 1
         report[f"asset_{t['asset']}"] += 1
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "trades.json").write_text(json.dumps(kept))

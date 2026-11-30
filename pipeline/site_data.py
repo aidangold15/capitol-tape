@@ -9,6 +9,7 @@ Files:
   tickers.json         ticker -> company, trade count, whether a usable logo exists
 """
 import json
+import re
 import shutil
 import time
 from collections import Counter, defaultdict
@@ -19,11 +20,22 @@ import requests
 
 SRC = Path("data_cache/house")
 OUT = Path("docs/data")
-KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail"]
+KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue"]
+
+
+SUFFIX = re.compile(r"(\s*[-,]?\s*(Class [A-C]\s*)?(Common Stock|Common Shares|Ordinary Shares|Common units?.*|American Depositary Shares.*|American Depository Shares.*|ADR|ADS|Sponsored ADR.*|New Common Stock|Common Sto?c?k?)\s*)+$", re.I)
+
+
+def clean_name(n):
+    n = SUFFIX.sub("", n or "").strip(" -,")
+    n = re.sub(r"\bPartners IP\b", "Partners LP", n)          # old filings render "L" as "I"
+    n = re.sub(r"\bInc\.? Com$", "Inc.", n)
+    return n
 
 
 def slim(t):
     r = {k: t.get(k) for k in KEEP}
+    r["company"] = clean_name(r.get("company"))
     if t.get("asset") == "Option" and t.get("description"):
         r["detail"] = t["description"][:80]
     return {k: v for k, v in r.items() if v is not None}
@@ -70,7 +82,7 @@ def main(check_logos=True):
     names = defaultdict(Counter)
     for t in trades:
         if t.get("ticker"):
-            names[t["ticker"]][t["company"]] += 1
+            names[t["ticker"]][clean_name(t["company"])] += 1
     cache_p = Path("data_cache/logos.json")
     cache = json.loads(cache_p.read_text()) if cache_p.exists() else {}
     tickers = {}
