@@ -106,18 +106,12 @@
     const amt = AMOUNTS[weighted([[0, 52], [1, 22], [2, 10], [3, 7], [4, 4], [5, 2.5], [6, 1.6], [7, 0.6], [8, 0.3]])];
     const owner = weighted([['Self', 45], ['Spouse', 30], ['Joint', 18], ['Child', 7]]);
 
-    const perfStart = Date.UTC(2024, 10, 30);
-    let vsSpy = null;
-    if (type === 'Buy' && ticker && asset !== 'Bond' && traded >= perfStart) {
-      vsSpy = Math.round((0.6 + normal() * 7.5) * 10) / 10;
-    }
     seq += 1;
     return {
       id: 'S' + String(20260000 + seq),
       member: member.id, asset, ticker, company, detail, type, owner,
       amountLo: amt[0], amountHi: amt[1],
       traded: iso(traded), disclosed: iso(disclosed), days: realLag,
-      vsSpy,
     };
   }
 
@@ -148,5 +142,5 @@
 
   trades.sort((a, b) => (a.disclosed < b.disclosed ? 1 : a.disclosed > b.disclosed ? -1 : a.id < b.id ? 1 : -1));
 
-  window.SAMPLE = { today: iso(TODAY), members: MEMBERS, trades, perfStart: '2024-11-30' };
+  window.SAMPLE = { today: iso(TODAY), members: MEMBERS, trades };
 })();

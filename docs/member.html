@@ -53,9 +53,9 @@
       <div class="perf-note">Days from the trade to the public filing. The STOCK Act requires disclosure within 30 days of notice and no later than 45 days after the trade.</div>
     </section>
     <section class="panel">
-      <div class="panel-head"><span class="panel-title">How the buys did</span><span class="panel-meta">vs SPY · 6 months after trade</span></div>
-      <div class="chart-box" id="perfplot"></div>
-      <div class="perf-note">Each buy is compared with SPY over the 6 months after the trade date (or until today if sooner), in percentage points. Our price data starts in Nov 2024, so older buys show <span class="na">NOT AVAILABLE</span>. Because amounts are ranges, this is per trade, not a dollar profit. Past results say nothing about future ones.</div>
+      <div class="panel-head"><span class="panel-title">Who owned it · what kind of asset</span><span class="panel-meta">all trades</span></div>
+      <div id="mix" style="padding-bottom:8px"></div>
+      <div class="perf-note">Members must report trades by themselves, their spouse and dependent children. "Joint" means owned with a spouse.</div>
     </section>
   </div>
   <section class="panel">
@@ -63,7 +63,7 @@
     <div class="filters" id="mfilters"></div>
     <div class="tscroll">
       <table id="mtrades">
-        <thead><tr><th>Disclosed</th><th>Traded</th><th>Asset</th><th>Type</th><th>Amount</th><th>Owner</th><th class="r">Days to file</th><th class="r">vs SPY · pts</th></tr></thead>
+        <thead><tr><th>Disclosed</th><th>Traded</th><th>Asset</th><th>Type</th><th>Amount</th><th>Owner</th><th class="r">Days to file</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>

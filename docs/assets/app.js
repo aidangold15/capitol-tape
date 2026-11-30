@@ -284,16 +284,14 @@
     for (const t of mine) if (t.ticker) { const k = t.ticker; (tick[k] = tick[k] || { t: k, co: t.company, b: 0, s: 0 }); t.type === 'Buy' ? tick[k].b++ : tick[k].s++; }
     const topT = Object.values(tick).sort((a, b) => (b.b + b.s) - (a.b + a.s)).slice(0, 8);
     const lates = mine.filter((t) => t.days > 45).length;
-    const perf = mine.filter((t) => t.vsSpy !== null);
-    const avg = perf.length ? perf.reduce((s, t) => s + t.vsSpy, 0) / perf.length : null;
-    const beat = perf.filter((t) => t.vsSpy > 0).length;
+    const big = mine.reduce((a, t) => (!a || t.amountHi > a.amountHi ? t : a), null);
     const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999');
     $('#kpis').innerHTML = [
       ['Trades disclosed', `${mine.length}`, `since ${date(first, true)}`],
       ['Disclosed volume', `${moneyLong(lo)}<small>–</small>${moneyLong(hi)}`, 'sum of reported ranges'],
       ['Most traded', topT[0] ? `<span>${topT[0].t}</span><small>${topT[0].b + topT[0].s} trades</small>` : '—', topT[0] ? esc(topT[0].co) : ''],
       ['Late filer', `<span class="${lates ? 'late' : ''}">${lates}</span><small>of ${mine.length} over 45 days</small>`, `median ${median(mine.map((t) => t.days))} days to disclose`],
-      ['Buys vs SPY · 6M', avg === null ? '<span class="na">NOT AVAILABLE</span>' : `${avg >= 0 ? '+' : ''}${avg.toFixed(1)}<small>pts avg</small>`, avg === null ? 'no buys since Nov 2024' : `${beat} of ${perf.length} buys beat SPY · since Nov 2024`],
+      ['Largest disclosed trade', big ? `${money(big.amountLo)}<small>–</small>${money(big.amountHi)}` : '—', big ? `${big.type} ${big.ticker || esc(big.company)} · ${date(big.traded, true)}` : ''],
     ].map(([l, v, f]) => `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-foot">${f}</div></div>`).join('');
 
     // Top tickers.
@@ -326,9 +324,6 @@
       svg += `<line x1="${padL}" x2="${W}" y1="${mid}" y2="${mid}" style="stroke:var(--line-2)"/>`;
       months.forEach((mo, i) => { if (mo.m === 0) svg += `<line x1="${padL + i * bw}" x2="${padL + i * bw}" y1="${padT}" y2="${H - padB}"/><text x="${padL + i * bw + 4}" y="${H - 6}">${mo.y}</text>`; });
       svg += `</g>`;
-      // perf-data boundary
-      const pk = idx(D.perfStart);
-      if (pk > 0 && pk < months.length) svg += `<g class="axis"><line x1="${padL + pk * bw}" x2="${padL + pk * bw}" y1="${padT}" y2="${H - padB}" style="stroke:var(--accent);opacity:.45"/><text x="${padL + pk * bw + 4}" y="${padT + 9}" style="fill:var(--accent);opacity:.8">PRICE DATA FROM HERE</text></g>`;
       months.forEach((mo, i) => {
         const x = padL + i * bw + Math.max(.5, bw * .14), w = Math.max(1, bw * .72);
         const hb = (mo.b / max) * half, hs = (mo.s / max) * half;
@@ -388,35 +383,16 @@
     lateChart();
     addEventListener('resize', () => setTimeout(lateChart, 130));
 
-    // Buys vs SPY: one dot per buy, distance from the SPY line.
-    function perfPlot() {
-      const box = $('#perfplot');
-      const W = box.clientWidth - 28, H = 150, padT = 22, padB = 22, lim = 25;
-      if (!perf.length) { box.innerHTML = '<div class="empty">No buys since Nov 2024, so no comparison yet.</div>'; return; }
-      const x = (v) => ((Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim)) * W;
-      const rows = 5, rh = (H - padT - padB) / rows;
-      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-chart><g class="axis">`;
-      for (const v of [-20, -10, 10, 20]) svg += `<line x1="${x(v)}" x2="${x(v)}" y1="${padT}" y2="${H - padB}" stroke-dasharray="2 3"/><text x="${x(v)}" y="${H - 6}" text-anchor="middle">${v > 0 ? '+' : '−'}${Math.abs(v)}</text>`;
-      svg += `<line x1="${x(0)}" x2="${x(0)}" y1="${padT - 8}" y2="${H - padB}" style="stroke:var(--text-2)"/><text x="${x(0)}" y="${padT - 12}" text-anchor="middle" style="fill:var(--text-2)">SPY</text>`;
-      svg += `<text x="0" y="${padT - 12}">TRAILED SPY</text><text x="${W}" y="${padT - 12}" text-anchor="end">BEAT SPY</text></g>`;
-      const avgX = x(avg);
-      svg += `<line x1="${avgX}" x2="${avgX}" y1="${padT}" y2="${H - padB}" style="stroke:var(--accent)" stroke-width="1.5"/><text class="mono" x="${avgX + 5}" y="${H - padB - 4}" style="font:500 10px var(--mono);fill:var(--accent)">AVG ${avg >= 0 ? '+' : '−'}${Math.abs(avg).toFixed(1)}</text>`;
-      perf.forEach((t, i) => {
-        const cy = padT + rh * (i % rows) + rh / 2;
-        svg += `<circle class="dot" data-i="${i}" cx="${x(t.vsSpy).toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="var(--text)" fill-opacity=".6" style="animation:rowin .4s var(--ease) ${i * 12}ms both"/>`;
-      });
-      svg += `</svg>`;
-      box.innerHTML = svg;
-      const s = $('svg', box);
-      s.addEventListener('mousemove', (e) => {
-        const c = e.target.closest('.dot'); if (!c) return hideTip();
-        const t = perf[+c.dataset.i];
-        showTip(`<h4>${t.ticker} · bought ${date(t.traded, true)}</h4><div class="row"><span class="dim">vs SPY, 6M</span><span>${t.vsSpy >= 0 ? '+' : '−'}${Math.abs(t.vsSpy).toFixed(1)} pts</span></div><div class="row"><span class="dim">Amount</span><span>${rangeText(t)}</span></div><div class="row"><span class="dim">Owner</span><span>${t.owner}</span></div>`, e.clientX, e.clientY);
-      });
-      s.addEventListener('mouseleave', hideTip);
+    // Who owned the traded assets, and what kind of assets they were.
+    function mixRows(key, order) {
+      const c = {}; for (const t of mine) c[t[key]] = (c[t[key]] || 0) + 1;
+      const max = Math.max(1, ...Object.values(c));
+      return order.filter((k) => c[k]).map((k, i) => `<div class="toprow" style="grid-template-columns:72px minmax(0,1fr) 34px"><span class="dim">${k}</span>
+        <div class="stack" style="width:${(c[k] / max * 100).toFixed(1)}%"><i style="width:100%;background:var(--text-3);animation-delay:${i * 40}ms"></i></div>
+        <span class="num" style="text-align:right">${c[k]}</span></div>`).join('');
     }
-    perfPlot();
-    addEventListener('resize', () => setTimeout(perfPlot, 140));
+    $('#mix').innerHTML = `<div class="panel-meta" style="padding:10px 14px 2px">OWNER</div>${mixRows('owner', ['Self', 'Spouse', 'Joint', 'Child'])}
+      <div class="panel-meta" style="padding:12px 14px 2px">ASSET TYPE</div>${mixRows('asset', ['Stock', 'Option', 'Fund', 'Bond', 'Crypto'])}`;
 
     // Trades table.
     const st = { side: 'All', asset: 'Stocks', shown: 25 };
@@ -433,10 +409,6 @@
       const rows = mine.filter((t) => (st.side === 'All' || t.type === st.side) && (st.asset !== 'Stocks' || isStockish(t)));
       $('#mcount').textContent = `${rows.length} trades`;
       $('#mtrades tbody').innerHTML = rows.slice(0, st.shown).map((t, i) => {
-        let perfCell;
-        if (t.vsSpy !== null) perfCell = `<span class="num ${t.vsSpy >= 0 ? 'pos' : 'neg'}">${t.vsSpy >= 0 ? '+' : '−'}${Math.abs(t.vsSpy).toFixed(1)}</span>`;
-        else if (t.type === 'Sell' || !t.ticker || t.asset === 'Bond') perfCell = '<span class="faint">—</span>';
-        else perfCell = '<span class="na" title="Price data starts Nov 2024">NOT AVAILABLE</span>';
         return `<tr class="enter" style="animation-delay:${Math.min(i, 20) * 14}ms">
           <td><span class="num">${date(t.disclosed, true)}</span></td>
           <td><span class="num dim">${date(t.traded, true)}</span></td>
@@ -444,8 +416,7 @@
           <td>${side(t)}</td>
           <td><div class="amt"><span class="amt-text">${rangeText(t)}</span>${rangeBar(t)}</div></td>
           <td><span class="owner">${t.owner}</span></td>
-          <td class="r">${daysCell(t)}</td>
-          <td class="r">${perfCell}</td></tr>`;
+          <td class="r">${daysCell(t)}</td></tr>`;
       }).join('');
       $('#mmore').hidden = rows.length <= st.shown;
       $('#mmore').textContent = `SHOW ${Math.min(25, rows.length - st.shown)} MORE`;
