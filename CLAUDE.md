@@ -26,4 +26,7 @@ A static site on GitHub Pages (`docs/` on `main`) tracking STOCK Act trade discl
 - Access check passed (Nov 30, 2026): House Clerk, Senate eFD, Bargo, congress-legislators all reachable from Actions. House PTR PDFs are text (parsable). Senate: ~5% paper filings.
 - `terms-check.yml`: reads price-source terms pages.
 - Step 1 access check: `.github/workflows/access-check.yml` + `scripts/access_check.py`.
-- Step 2 mockup: `docs/index.html` (feed) and `docs/member.html`, sample data in `docs/assets/sample.js` (fictional members; remove when real data lands).
+- Mockup v2 (redesign, Nov 30): 5 pages in `docs/` (index, member, ticker, leaderboards, about). Shared code `docs/assets/common.js` (helpers, header/footer, tooltip, timeline + days charts); one script per page. Sample data `docs/assets/sample.js` (fictional; silhouettes instead of photos).
+- Design rules from Aidan's brief: body ≥15px, nothing <13px, WCAG AA contrast, mono only for tickers/numbers, plain English (no "pts", "30D", "SPY" → "S&P 500"), every chart titled as a question with axes + sentence tooltips. Late = brass (>45 days), close = amber (40–45).
+- vs-S&P 500 parts are shown in the mockup marked "Preview · not in the first version" (made-up numbers). Don't ship them without a price source whose terms allow it.
+- Logos: logoapi.sh (no key, no attribution, logo files CC0) is wired in but OFF until Aidan approves (`?logos=1` to preview). Monograms otherwise.

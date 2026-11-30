@@ -106,12 +106,17 @@
     const amt = AMOUNTS[weighted([[0, 52], [1, 22], [2, 10], [3, 7], [4, 4], [5, 2.5], [6, 1.6], [7, 0.6], [8, 0.3]])];
     const owner = weighted([['Self', 45], ['Spouse', 30], ['Joint', 18], ['Child', 7]]);
 
+    // PREVIEW ONLY: made-up "vs S&P 500" result for stock buys since Nov 2024 (shows the design; not in v1).
+    let vsSp = null;
+    if (type === 'Buy' && asset === 'Stock' && traded >= Date.UTC(2024, 10, 30) && traded <= Date.UTC(2026, 4, 30)) {
+      vsSp = Math.round((0.8 + normal() * 9) * 10) / 10;
+    }
     seq += 1;
     return {
       id: 'S' + String(20260000 + seq),
       member: member.id, asset, ticker, company, detail, type, owner,
       amountLo: amt[0], amountHi: amt[1],
-      traded: iso(traded), disclosed: iso(disclosed), days: realLag,
+      traded: iso(traded), disclosed: iso(disclosed), days: realLag, vsSp,
     };
   }
 
@@ -132,6 +137,14 @@
     const n = weighted([[1, 45], [2, 30], [3, 15], [5, 10]]);
     const baseLag = R() < 0.8 ? 5 + Math.floor(R() * 38) : 46 + Math.floor(R() * 90);
     for (let i = 0; i < n; i++) trades.push(makeTrade(member, disclosed, baseLag + Math.floor(R() * 4)));
+  }
+
+  // Extra 2025 activity for the featured member (fills the 2-year timeline).
+  for (let f = 0; f < 16; f++) {
+    const disclosed = weekday(new Date(Date.UTC(2025, 0, 10) + R() * (Date.UTC(2025, 11, 20) - Date.UTC(2025, 0, 10))));
+    const n = weighted([[1, 50], [2, 30], [3, 20]]);
+    const baseLag = R() < 0.85 ? 6 + Math.floor(R() * 36) : 46 + Math.floor(R() * 40);
+    for (let i = 0; i < n; i++) trades.push(makeTrade(MEMBERS[0], disclosed, baseLag + Math.floor(R() * 4)));
   }
 
   // A few trades for the former member, from their last years in office.

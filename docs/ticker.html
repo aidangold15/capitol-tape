@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock · Capitol Tape (mockup)</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="ticker">
+<main class="wrap">
+  <div class="chips" id="chips" aria-label="Popular stocks"></div>
+  <section class="thead" id="thead"></section>
+  <p class="glance" id="glance"></p>
+  <section class="stats" id="stats" style="margin-top:24px"></section>
+  <section class="sec">
+    <div class="sec-head"><div><h2 id="chart-title">Price and trades</h2></div></div>
+    <div class="placeholder"><div><strong>Price chart goes here</strong>The live site will show TradingView’s free price chart for this stock,<br>with “Charts by TradingView” credited, and the trades below on the same dates.</div></div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><div><h2 id="tl-title"></h2><p class="sec-sub">Each dot is one trade. Hover to see who made it.</p></div>
+      <div class="toggle" id="tl-toggle"><button class="on" data-r="1y">Last 12 months</button><button data-r="all">All time</button></div></div>
+    <div class="card"><div class="chart" id="tl"></div></div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><div><h2 id="who-title"></h2></div></div>
+    <div class="members-grid" id="who"></div>
+  </section>
+  <section class="sec">
+    <div class="sec-head"><div><h2>All trades</h2><p class="sec-sub">Newest first</p></div></div>
+    <div class="rhead tt-grid" aria-hidden="true"><span>Member</span><span>Buy or sell</span><span>Amount</span><span>Trade date</span><span>Reported</span><span class="r">Days to report</span></div>
+    <div class="rows tt-rows" id="trows"></div>
+  </section>
+</main>
+<script src="assets/sample.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/ticker.js"></script>
+</body>
+</html>

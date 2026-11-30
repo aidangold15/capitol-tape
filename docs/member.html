@@ -5,77 +5,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Member · Capitol Tape (mockup)</title>
 <meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body data-page="member">
-<div class="mock">Mockup · sample data · every member and trade on this page is fictional</div>
-<header class="top">
-  <div class="top-inner">
-    <a class="brand" href="index.html"><span class="brand-mark"></span>CAPITOL TAPE</a>
-    <nav class="nav">
-      <a href="index.html" class="">Feed</a>
-      <a href="member.html" class="on">Members</a>
-      <a href="#" data-soon>Tickers</a>
-      <a href="#" data-soon>Leaderboards</a>
-      <a href="#" data-soon>About the data</a>
-    </nav>
-    <label class="search"><input id="q" type="search" placeholder="Search member, ticker or company" autocomplete="off"><span class="kbd">/</span></label>
-  </div>
-</header>
-<div class="tape"><div class="tape-track"></div></div>
-<div class="notes">
-  <span>Amounts are disclosed as ranges, not exact figures</span>
-  <span>Trades can be reported up to 45 days after they happen</span>
-  <span>Source: House Clerk and Senate eFD filings</span>
-  <span>Not financial advice · for tracking and education only</span>
-</div>
 <main class="wrap">
-  <div class="crumbs"><a href="index.html">FEED</a> / MEMBERS</div>
+  <div class="crumbs"><a href="leaderboards.html">Members</a> / <span id="crumb"></span></div>
   <section class="mhead" id="mhead"></section>
-  <section class="kpis" id="kpis"></section>
-  <div class="mgrid">
-    <section class="panel">
-      <div class="panel-head"><span class="panel-title">Trading activity · by month traded</span><span class="legend"><span><i style="background:var(--buy)"></i>Buys</span><span><i style="background:var(--sell)"></i>Sells</span></span></div>
-      <div class="chart-box" id="activity"></div>
+  <p class="glance" id="glance"></p>
+  <section class="stats sec" id="stats" style="margin-top:24px" aria-label="Key numbers"></section>
+
+  <section class="sec">
+    <div class="sec-head"><div><h2 id="tl-title"></h2><p class="sec-sub">Each dot is one trade, placed on the day it happened. Green dots are buys, red dots are sells.</p></div>
+      <div class="toggle" id="tl-toggle"><button class="on" data-r="2y">Last 2 years</button><button data-r="all">All time</button></div></div>
+    <div class="card"><div class="chart" id="tl"></div></div>
+  </section>
+
+  <div class="two sec">
+    <section>
+      <div class="sec-head"><div><h2 id="days-title"></h2><p class="sec-sub" id="days-sub"></p></div></div>
+      <div class="card"><div class="chart" id="days"></div></div>
     </section>
-    <section class="panel">
-      <div class="panel-head"><span class="panel-title">Most traded tickers</span><span class="legend"><span><i style="background:var(--buy)"></i>Buy</span><span><i style="background:var(--sell)"></i>Sell</span></span></div>
-      <div class="toprows" id="toptk"></div>
-    </section>
-  </div>
-  <div class="mgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.65fr)">
-    <section class="panel">
-      <div class="panel-head"><span class="panel-title">Days to disclose</span><span class="panel-meta"><span class="late">┆</span> 45-day limit</span></div>
-      <div class="chart-box" id="latechart"></div>
-      <div class="perf-note">Days from the trade to the public filing. The STOCK Act requires disclosure within 30 days of notice and no later than 45 days after the trade.</div>
-    </section>
-    <section class="panel">
-      <div class="panel-head"><span class="panel-title">Who owned it · what kind of asset</span><span class="panel-meta">all trades</span></div>
-      <div id="mix" style="padding-bottom:8px"></div>
-      <div class="perf-note">Members must report trades by themselves, their spouse and dependent children. "Joint" means owned with a spouse.</div>
+    <section>
+      <div class="sec-head"><div><h2>Most traded stocks</h2><p class="sec-sub">Number of buys and sells for each stock</p></div></div>
+      <div class="card" style="padding:8px 20px"><ul class="list tops" id="tops"></ul></div>
     </section>
   </div>
-  <section class="panel">
-    <div class="panel-head"><span class="panel-title">Every disclosed trade</span><span class="panel-meta">newest disclosure first</span></div>
-    <div class="filters" id="mfilters"></div>
-    <div class="tscroll">
-      <table id="mtrades">
-        <thead><tr><th>Disclosed</th><th>Traded</th><th>Asset</th><th>Type</th><th>Amount</th><th>Owner</th><th class="r">Days to file</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <button class="more" id="mmore" type="button">SHOW MORE</button>
+
+  <section class="sec">
+    <div class="sec-head"><div><h2 id="beat-title"></h2></div><span class="badge preview">Preview · not in the first version</span></div>
+    <div class="card" id="beat"></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><div><h2>Every disclosed trade</h2><p class="sec-sub">Newest first. Hover any number for an explanation.</p></div></div>
+    <form class="filters" id="tt-filters">
+      <label class="sel"><span class="sr">Buy or sell</span><select name="side"><option value="all">Buys & sells</option><option value="Buy">Buys only</option><option value="Sell">Sells only</option></select></label>
+      <label class="sel"><span class="sr">Assets</span><select name="asset"><option value="stocks">Stocks only</option><option value="all">All assets</option></select></label>
+      <span class="count" id="tt-count"></span>
+    </form>
+    <div class="rhead trades-grid" aria-hidden="true"><span>Trade date</span><span>Reported</span><span>Stock</span><span>Buy or sell</span><span>Amount</span><span>Owner</span><span class="r">Days to report</span><span class="r">vs S&amp;P 500</span></div>
+    <div class="rows trades-rows" id="trows"></div>
+    <button class="more" id="tmore" type="button">Show more</button>
   </section>
 </main>
-<footer class="foot"><div class="foot-inner">
-  <span><strong>Capitol Tape</strong> · a free, non-commercial public record of STOCK Act disclosures</span>
-  <span>Not financial advice. Amounts are disclosed ranges; trades can be filed up to 45 days late.</span>
-  <span>Member data and photos: <a href="https://github.com/unitedstates/congress-legislators">congress-legislators</a> (public domain)</span>
-</div></footer>
 <script src="assets/sample.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/member.js"></script>
 </body>
 </html>

@@ -1,0 +1,221 @@
+/* Shared helpers, page chrome (header, notes, footer), tooltip and charts. */
+(function () {
+  'use strict';
+  const D = window.SAMPLE;
+  const DAY = 86400000;
+  const TODAY = Date.parse(D.today);
+  const byId = Object.fromEntries(D.members.map((m) => [m.id, m]));
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const STATES = { OH: 'Ohio', MT: 'Montana', NM: 'New Mexico', MN: 'Minnesota', WA: 'Washington', TX: 'Texas', GA: 'Georgia', MD: 'Maryland', KS: 'Kansas', VT: 'Vermont', MI: 'Michigan', FL: 'Florida', CO: 'Colorado', NC: 'North Carolina' };
+  const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
+
+  // Company logos: logoapi.sh (no key). Off until Aidan approves; monograms are used meanwhile.
+  const LOGOS_ON = /[?&]logos=1/.test(location.search) || window.CT_LOGOS === true;
+
+  // ---------- formatting ----------
+  function money(n) {
+    if (n >= 1e6) return '$' + (Math.round(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M';
+    if (n >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
+    return '$' + n;
+  }
+  const range = (t) => money(t.amountLo) + '–' + money(t.amountHi);
+  const full = (n) => '$' + n.toLocaleString('en-US');
+  function date(s, opt) {
+    const [y, m, d] = s.split('-').map(Number);
+    if (opt === 'long') return `${MONTH[m - 1]} ${d}, ${y}`;
+    if (opt === 'my') return `${MON[m - 1]} ${y}`;
+    return MON[m - 1] + ' ' + d + (opt === 'y' || y !== 2026 ? ', ' + y : '');
+  }
+  const ago = (s) => Math.round((TODAY - Date.parse(s)) / DAY);
+  const agoText = (s) => { const n = ago(s); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
+  const pad = (n) => String(n).padStart(2, '0');
+  const seat = (m) => (m.chamber === 'House' ? `${m.party}-${m.state}-${pad(m.district)}` : `${m.party}-${m.state}`);
+  const title = (m) => (m.chamber === 'Senate' ? 'Sen.' : 'Rep.');
+  const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+  const place = (m) => (m.chamber === 'House' ? `${STATES[m.state]}, ${ord(m.district)} District` : `${STATES[m.state]}, U.S. Senate`);
+  const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const h = s.length >> 1; return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2); };
+  const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
+  const verb = (t) => (t.type === 'Buy' ? 'Bought' : 'Sold');
+  const OWNER = { Self: 'the member', Spouse: 'their spouse', Joint: 'the member and spouse jointly', Child: 'a dependent child' };
+
+  // Amount brackets → 1–5 size steps.
+  const BRACKETS = [[15000, 1, 'under $15K'], [50000, 2, '$15K–$50K'], [250000, 3, '$50K–$250K'], [1000000, 4, '$250K–$1M'], [Infinity, 5, 'over $1M']];
+  const step = (t) => BRACKETS.find((b) => t.amountHi <= b[0])[1];
+  const meter = (n) => `<span class="meter" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</span>`;
+  const amount = (t) => `<span class="amt" data-tip="${esc(`<span class='tip-h'>${full(t.amountLo)} to ${full(t.amountHi)}</span>Members only report a range, not the exact amount. The bars show the size: ${step(t)} of 5.`)}">${meter(step(t))}<span class="num">${range(t)}</span></span>`;
+  const sizeLegend = () => `<span>Amount size:</span>${BRACKETS.map((b) => `<span>${meter(b[1])}${b[2]}</span>`).join('')}`;
+
+  // ---------- pictures ----------
+  const SIL = 'assets/silhouette.svg';
+  function avatar(m, size) {
+    // Real site: https://unitedstates.github.io/images/congress/225x275/{bioguide}.jpg, initials if it fails.
+    const ini = m.name.split(' ').map((w) => w[0]).join('').slice(0, 2);
+    const src = m.bioguide ? `https://unitedstates.github.io/images/congress/225x275/${m.bioguide}.jpg` : SIL;
+    return `<span class="av av-${size} p-${m.party}" title="${esc(PARTY[m.party])}"><img src="${src}" alt="" loading="lazy" onerror="this.outerHTML='<span class=\\'ini\\' style=\\'font-size:${Math.round(size * .34)}px\\'>${ini}</span>'"></span>`;
+  }
+  const HUES = [210, 160, 30, 280, 350, 190, 120, 50, 240, 0];
+  function logo(ticker, size) {
+    if (!ticker) return `<span class="logo logo-${size}" aria-hidden="true" style="color:var(--text-3)">—</span>`;
+    let h = 0; for (const c of ticker) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const hue = HUES[h % HUES.length];
+    const mono = `<span class="logo logo-${size}" aria-hidden="true" style="background:hsl(${hue} 18% 22%);color:hsl(${hue} 30% 82%)">${ticker.slice(0, size <= 24 || ticker.length > 3 ? 2 : 3)}</span>`;
+    if (!LOGOS_ON) return mono;
+    return `<span class="logo logo-${size}" aria-hidden="true"><img src="https://logoapi.sh/ticker/${encodeURIComponent(ticker)}.svg?shape=square" alt="" loading="lazy" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(mono))}"></span>`;
+  }
+  const side = (t) => `<span class="side ${t.type}">${t.type}</span>`;
+  function stock(t, size, opts = {}) {
+    const name = t.ticker ? `<a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a>` : '';
+    const co = t.detail ? `${t.company} (${t.detail})` : t.company;
+    const kind = t.asset !== 'Stock' ? `<span class="kind">${t.asset === 'Fund' ? 'Fund' : t.asset}</span>` : '';
+    return `<div class="stock">${logo(t.ticker, size || 28)}<div class="stock-t">${name}<span class="co" title="${esc(co)}">${esc(co)}</span>${opts.noKind ? '' : kind}</div></div>`;
+  }
+  function who(m, size, opts = {}) {
+    const sub = opts.sub != null ? opts.sub : `${m.chamber} · <span class="party ${m.party}">${seat(m)}</span>${m.until ? ' · Former' : ''}`;
+    return `<div class="who">${avatar(m, size || 36)}<div class="who-t"><a class="who-name" href="member.html?id=${m.id}">${opts.title ? title(m) + ' ' + esc(m.name) : esc(m.name)}</a><span class="who-sub">${sub}</span></div></div>`;
+  }
+  function rankStock(t, sub) {
+    return `<div class="rk">${logo(t.ticker, 32)}<div class="rk-t"><a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a><span class="co">${esc(t.company)}${sub ? ' · ' + sub : ''}</span></div></div>`;
+  }
+  function days(t) {
+    const cls = t.days > 45 ? 'late' : t.days >= 40 ? 'near' : '';
+    const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, ${t.days - 45} days past the 45-day legal limit.`
+      : t.days >= 40 ? `Reported <b>${t.days} days</b> after the trade, close to the 45-day legal limit.` : `Reported <b>${t.days} days</b> after the trade. The legal limit is 45 days.`;
+    return `<span data-tip="${esc(tip)}"><span class="num ${cls}">${t.days}</span>${t.days > 45 ? '<span class="late-tag">Late</span>' : ''}</span>`;
+  }
+  const info = (text) => `<i class="info" tabindex="0" role="img" aria-label="More info" data-tip="${esc(text)}">i</i>`;
+  const tradeSentence = (t, m) => `<span class="tip-h">${verb(t)} ${esc(t.ticker ? t.company + ' (' + t.ticker + ')' : t.company)}</span>${m ? esc(title(m) + ' ' + m.name) + ' · ' : ''}${date(t.traded, 'y')}<br>${full(t.amountLo)} to ${full(t.amountHi)}, owned by ${OWNER[t.owner]}.<br>Reported ${t.days} days later${t.days > 45 ? ' (late)' : ''}.`;
+
+  // ---------- tooltip ----------
+  const tip = document.createElement('div');
+  tip.className = 'tip'; tip.setAttribute('role', 'tooltip');
+  document.addEventListener('DOMContentLoaded', () => document.body.appendChild(tip));
+  function showTip(html, x, y) {
+    if (!tip.isConnected) document.body.appendChild(tip);
+    tip.innerHTML = html; tip.classList.add('show');
+    const r = tip.getBoundingClientRect();
+    let l = x + 14, t = y + 16;
+    if (l + r.width > innerWidth - 8) l = Math.max(8, x - r.width - 14);
+    if (t + r.height > innerHeight - 8) t = Math.max(8, y - r.height - 14);
+    tip.style.left = l + 'px'; tip.style.top = t + 'px';
+  }
+  const hideTip = () => tip.classList.remove('show');
+  document.addEventListener('mouseover', (e) => { const el = e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, e.clientX || r.right, e.clientY || r.bottom); } });
+  document.addEventListener('mousemove', (e) => { const el = e.target.closest('[data-tip]'); if (el) showTip(el.dataset.tip, e.clientX, e.clientY); });
+  document.addEventListener('mouseout', (e) => { if (e.target.closest('[data-tip]') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-tip]'))) hideTip(); });
+  document.addEventListener('focusin', (e) => { const el = e.target.closest('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); showTip(el.dataset.tip, r.left, r.bottom); } });
+  document.addEventListener('focusout', hideTip);
+  document.addEventListener('touchstart', (e) => { const el = e.target.closest('[data-tip]'); if (el) { const p = e.touches[0]; showTip(el.dataset.tip, p.clientX, p.clientY); setTimeout(hideTip, 2600); } }, { passive: true });
+  addEventListener('scroll', hideTip, { passive: true });
+
+  // ---------- chrome ----------
+  const NAV = [['feed', 'index.html', 'Latest trades'], ['member', 'member.html', 'Members'], ['ticker', 'ticker.html', 'Stocks'], ['leaders', 'leaderboards.html', 'Leaderboards'], ['about', 'about.html', 'About the data']];
+  function chrome() {
+    const page = document.body.dataset.page;
+    const links = NAV.map(([k, h, l]) => `<a href="${h}" class="${k === page ? 'on' : ''}">${l}</a>`).join('');
+    document.body.insertAdjacentHTML('afterbegin', `
+      <div class="mock">Design mockup. Every member and trade shown here is made up.</div>
+      <header class="top"><div class="top-in">
+        <a class="brand" href="index.html"><span class="brand-mark"></span><span>Capitol Tape</span></a>
+        <nav class="nav" aria-label="Main">${links}</nav>
+        <form class="search" role="search" action="index.html"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="5"/><path d="m11 11 3.5 3.5"/></svg><input id="q" name="q" type="search" placeholder="Search a member or stock" autocomplete="off" aria-label="Search a member or stock"></form>
+        <button class="menu-btn" type="button" aria-expanded="false">Menu</button>
+        <nav class="menu" aria-label="Main">${links}</nav>
+      </div></header>
+      <div class="notes"><span><b class="lg">Amounts are disclosed as ranges, not exact figures</b><b class="sm">Amounts are ranges</b></span><span><b class="lg">Trades can be reported up to 45 days after they happen</b><b class="sm">Up to 45 days late</b></span><span>Not financial advice</span><a href="about.html">How this works</a></div>`);
+    document.body.insertAdjacentHTML('beforeend', `
+      <footer class="foot"><div class="foot-in">
+        <div><strong>Capitol Tape</strong>A free, non-commercial record of stock trades that members of Congress disclose under the STOCK Act. No ads, nothing for sale.</div>
+        <div><strong>Read before you rely on it</strong>Amounts are disclosed as ranges. Trades can be reported up to 45 days late. Not financial advice. <a href="about.html">About the data</a></div>
+        <div><strong>Sources</strong>House Clerk and Senate disclosure filings. Member photos: <a href="https://github.com/unitedstates/images">unitedstates/images</a> (public domain).</div>
+      </div></footer>`);
+    const btn = $('.menu-btn'), menu = $('.menu');
+    btn.addEventListener('click', () => { const o = menu.classList.toggle('open'); btn.setAttribute('aria-expanded', o); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.menu, .menu-btn')) { menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); } });
+    const q = new URLSearchParams(location.search).get('q'); if (q) $('#q').value = q;
+  }
+
+  // ---------- charts ----------
+  /* Timeline: two labelled lanes (buys, sells), one dot per trade, dot size = amount. */
+  function timeline(box, trades, opts) {
+    const from = Date.parse(opts.from), to = TODAY;
+    const list = trades.filter((t) => Date.parse(t.traded) >= from);
+    const W = Math.max(280, box.clientWidth), H = 168, L = 56, R = 12, top = 18, laneH = 54;
+    const x = (s) => L + ((Date.parse(s) - from) / (to - from)) * (W - L - R);
+    const lanes = { Buy: top + laneH / 2, Sell: top + laneH + laneH / 2 };
+    const rad = (t) => [0, 3.5, 5, 6.5, 8, 10][step(t)];
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Timeline of trades">`;
+    svg += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${top + laneH}" y2="${top + laneH}"/>`;
+    svg += `<text x="0" y="${lanes.Buy + 5}" style="fill:var(--buy);font-weight:600">Buys</text><text x="0" y="${lanes.Sell + 5}" style="fill:var(--sell);font-weight:600">Sells</text>`;
+    // x-axis ticks
+    const span = (to - from) / DAY, years = span > 900;
+    const d0 = new Date(from); d0.setUTCDate(1);
+    for (let d = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1)); d <= to; d.setUTCMonth(d.getUTCMonth() + 1)) {
+      const mo = d.getUTCMonth();
+      const every = years ? (W < 560 ? 24 : 12) : (W < 560 ? 6 : 3);
+      if (years ? (mo !== 0 || (d.getUTCFullYear() % (every / 12))) : mo % every !== 0) continue;
+      const xx = x(d.toISOString().slice(0, 10));
+      svg += `<line class="grid-l" x1="${xx}" x2="${xx}" y1="${top - 6}" y2="${top + laneH * 2}" stroke-dasharray="2 4"/>`;
+      if (xx < W - 40) svg += `<text x="${xx}" y="${H - 8}" text-anchor="middle">${years ? d.getUTCFullYear() : MON[mo] + ' ' + String(d.getUTCFullYear()).slice(2).padStart(3, "'")}</text>`;
+    }
+    const sorted = [...list].sort((a, b) => step(b) - step(a));
+    sorted.forEach((t, i) => {
+      const cy = lanes[t.type] + ((i * 7) % 3 - 1) * 6;
+      svg += `<circle class="dotm" data-i="${list.indexOf(t)}" cx="${x(t.traded).toFixed(1)}" cy="${cy}" r="${rad(t)}" fill="${t.type === 'Buy' ? 'var(--buy)' : 'var(--sell)'}" fill-opacity=".72" stroke="var(--bg)" stroke-width="1"/>`;
+    });
+    svg += `</svg>`;
+    box.innerHTML = svg + `<div class="chart-legend"><span>Bigger dot = bigger amount:</span>${[1, 3, 5].map((s) => `<span><svg width="${[0, 8, 0, 14, 0, 21][s]}" height="21"><circle cx="${[0, 4, 0, 7, 0, 10.5][s]}" cy="10.5" r="${[0, 3.5, 5, 6.5, 8, 10][s]}" fill="var(--text-3)"/></svg>${BRACKETS[s - 1][2]}</span>`).join('')}<span>${plural(list.length, 'trade')} shown · hover a dot for details</span></div>`;
+    const s = $('svg', box);
+    s.addEventListener('mousemove', (e) => {
+      const c = e.target.closest('.dotm');
+      $$('.dotm.hl', s).forEach((d) => d !== c && d.classList.remove('hl'));
+      if (!c) { s.classList.remove('dimmed'); return hideTip(); }
+      c.classList.add('hl'); s.classList.add('dimmed');
+      const t = list[+c.dataset.i];
+      showTip(tradeSentence(t, opts.showMember ? byId[t.member] : null), e.clientX, e.clientY);
+    });
+    s.addEventListener('mouseleave', () => { s.classList.remove('dimmed'); hideTip(); });
+    s.addEventListener('click', (e) => { const c = e.target.closest('.dotm'); if (c) { const t = list[+c.dataset.i]; showTip(tradeSentence(t, opts.showMember ? byId[t.member] : null), e.clientX, e.clientY); } });
+  }
+
+  /* Days-to-report histogram with y-axis and a labelled 45-day line. */
+  function daysChart(box, trades, whoText) {
+    const bins = [[0, 9, '0–9'], [10, 19, '10–19'], [20, 29, '20–29'], [30, 39, '30–39'], [40, 45, '40–45'], [46, 60, '46–60'], [61, 90, '61–90'], [91, 9999, '91+']].map(([a, b, l]) => ({ a, b, l, n: trades.filter((t) => t.days >= a && t.days <= b).length }));
+    const W = Math.max(280, box.clientWidth), H = 236, L = 34, B = 46, T = 26;
+    const max = Math.max(1, ...bins.map((b) => b.n));
+    const stepY = max <= 5 ? 1 : max <= 12 ? 2 : max <= 30 ? 5 : 10;
+    const top = Math.ceil(max / stepY) * stepY;
+    const y = (v) => T + (H - T - B) * (1 - v / top);
+    const bw = (W - L) / bins.length;
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="How many days trades took to be reported">`;
+    for (let v = 0; v <= top; v += stepY) svg += `<line class="grid-l" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="tn" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+    svg += `<text x="0" y="12">Trades</text>`;
+    bins.forEach((b, i) => {
+      const col = b.a > 45 ? 'var(--brass)' : b.a >= 40 ? 'var(--amber)' : 'var(--neutral)';
+      const h = y(0) - y(b.n);
+      svg += `<g class="bin" data-i="${i}"><rect x="${L + i * bw + 4}" y="${y(b.n)}" width="${bw - 8}" height="${Math.max(b.n ? 2 : 0, h)}" rx="2" fill="${col}"/><rect class="hit" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}"/>`;
+      svg += `<text class="tn" x="${L + i * bw + bw / 2}" y="${H - B + 18}" text-anchor="middle">${bw < 50 ? (b.b > 900 ? '91+' : b.a) : b.l}</text></g>`;
+    });
+    const lx = L + 5 * bw;
+    svg += `<line x1="${lx}" x2="${lx}" y1="${T - 10}" y2="${H - B}" stroke="var(--brass)" stroke-width="1.5" stroke-dasharray="4 3"/><text x="${lx + 6}" y="${T - 2}" style="fill:var(--brass);font-weight:500">45-day legal limit</text>`;
+    svg += `<text x="${L + (W - L) / 2}" y="${H - 4}" text-anchor="middle">Days between the trade and the public report</text></svg>`;
+    box.innerHTML = svg + `<div class="chart-legend"><span><i style="background:var(--neutral)"></i>On time</span><span><i style="background:var(--amber)"></i>Close to the limit (40–45 days)</span><span><i style="background:var(--brass)"></i>Late (over 45 days)</span></div>`;
+    const s = $('svg', box);
+    s.addEventListener('mousemove', (e) => {
+      const g = e.target.closest('.bin'); if (!g) return hideTip();
+      const b = bins[+g.dataset.i];
+      const span = b.b > 900 ? `more than 90 days` : `${b.a} to ${b.b} days`;
+      showTip(`<span class="tip-h">${plural(b.n, 'trade')}</span>${b.n === 1 ? 'was' : 'were'} reported ${span} after ${whoText} made ${b.n === 1 ? 'it' : 'them'}.${b.a > 45 ? '<br><span class="late">That is past the 45-day legal limit.</span>' : ''}`, e.clientX, e.clientY);
+    });
+    s.addEventListener('mouseleave', hideTip);
+  }
+
+  function onResize(fn) { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fn, 150); }); }
+
+  window.CT = { D, DAY, TODAY, byId, $, $$, esc, money, range, full, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
+    step, meter, amount, rankStock, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
+  chrome();
+})();

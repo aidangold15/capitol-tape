@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About the data · Capitol Tape (mockup)</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="about">
+<main class="wrap">
+  <div class="head"><div><h1>About the data</h1><p class="lede">What you’re looking at, where it comes from, and what it can’t tell you.</p></div></div>
+  <article class="prose">
+    <div class="callout">This site is <strong>not financial advice</strong>. It’s a free, non-commercial record of public disclosures, for tracking and education only.</div>
+
+    <h2>Where the data comes from</h2>
+    <p>Under the STOCK Act of 2012, members of Congress must publicly report stock trades by themselves, their spouse and their dependent children. They file these reports, called <strong>Periodic Transaction Reports</strong>, with:</p>
+    <ul>
+      <li><strong>The Clerk of the House</strong> for representatives (<a href="https://disclosures-clerk.house.gov/FinancialDisclosure">disclosures-clerk.house.gov</a>)</li>
+      <li><strong>The Secretary of the Senate</strong> for senators (<a href="https://efdsearch.senate.gov/">efdsearch.senate.gov</a>)</li>
+    </ul>
+    <p>We download new filings every day, read them automatically and link every trade back to its original filing. We show trades from 2020 onward.</p>
+
+    <h2>Why trades show up late</h2>
+    <p>Members have <strong>up to 45 days</strong> after a trade to report it (30 days from when they learn of it, and never more than 45 days after the trade). So a trade made today might not appear here for six weeks. We show the trade date, the report date and the number of days in between. Anything over 45 days is marked <span class="late">Late</span>.</p>
+
+    <h2>Why amounts are ranges</h2>
+    <p>Members don’t report exact dollar amounts. They tick a box for a range. That’s all anyone can know, so it’s all we show:</p>
+    <table class="btable"><thead><tr><th>Reported range</th><th>Size on this site</th></tr></thead><tbody id="brackets"></tbody></table>
+    <p>Totals (like “estimated value traded”) add up the low ends and the high ends separately, so the real figure is somewhere in between.</p>
+
+    <h2>Whose trades are included</h2>
+    <p>Each trade shows who owned the asset: <strong>Self</strong> (the member), <strong>Spouse</strong>, <strong>Joint</strong> (member and spouse together) or <strong>Child</strong> (a dependent child). We include stocks, options, funds, bonds and crypto. The site shows stocks by default; use the filters to see the rest.</p>
+
+    <h2>Paper filings</h2>
+    <p>A small number of reports (about 5% in the Senate) are filed on paper and published as scanned images. We can’t read those automatically, so we list them with a link to the original instead of guessing.</p>
+
+    <h2>What we don’t do</h2>
+    <ul>
+      <li>We don’t sell anything, show ads, or sell data. Federal law (5 U.S.C. 13107) bars using these reports for commercial purposes, and this site never will.</li>
+      <li>We don’t say a trade was good or bad, or suggest you copy it.</li>
+      <li>We don’t show prices of our own. Price charts on stock pages come from TradingView’s free chart, credited on the page.</li>
+    </ul>
+
+    <h2>Photos and credits</h2>
+    <p>Member photos are official public-domain portraits from the <a href="https://github.com/unitedstates/images">unitedstates/images</a> project. Member details and committees come from <a href="https://github.com/unitedstates/congress-legislators">congress-legislators</a> (public domain).</p>
+  </article>
+</main>
+<script src="assets/sample.js"></script>
+<script src="assets/common.js"></script>
+<script>
+  document.getElementById('brackets').innerHTML = [['$1,001 – $15,000', 1], ['$15,001 – $50,000', 2], ['$50,001 – $100,000 and $100,001 – $250,000', 3], ['$250,001 – $500,000 and $500,001 – $1,000,000', 4], ['Over $1,000,000 (several brackets, up to “over $50,000,000”)', 5]]
+    .map(([r, n]) => `<tr><td class="num">${r}</td><td>${CT.meter(n)} <span class="c3" style="margin-left:6px">${n} of 5</span></td></tr>`).join('');
+</script>
+</body>
+</html>
