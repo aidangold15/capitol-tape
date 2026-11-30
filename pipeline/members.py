@@ -78,6 +78,29 @@ class Directory:
             return seat.pop(), "district+first-initial"
         return None, f"no match ({len(cands)} reps in {st} then)"
 
+    def match_senate(self, last, first, office, on_date):
+        """Find the senator for a Senate filing (the office field reads like "Cruz, Ted (Senator)")."""
+        o_last = office.split(",")[0] if "," in office else last
+        names = {tuple(norm(last)), tuple(norm(o_last))}
+        cands = {}
+        for p in self.people:
+            for t in p["terms"]:
+                if t["type"] == "sen" and t["start"] <= on_date <= _plus(t["end"], 400):
+                    cands[p["id"]["bioguide"]] = p
+        hits = []
+        for bio, p in cands.items():
+            ln = tuple(norm(p["name"]["last"]))
+            if any(ln and (ln == n or set(ln) <= set(n) or set(n) <= set(ln)) for n in names if n):
+                hits.append(bio)
+        if len(hits) == 1:
+            return hits[0], "name"
+        if len(hits) > 1:
+            fn = norm(first)[:1] + norm(office.split(",")[1] if "," in office else "")[:1]
+            narrowed = [b for b in hits if any(norm(self.by_id[b]["name"].get(k, ""))[:1] and norm(self.by_id[b]["name"].get(k, ""))[0] in fn for k in ("first", "nickname"))]
+            if len(narrowed) == 1:
+                return narrowed[0], "name+first"
+        return None, f"no match ({len(hits)} senators named {last})"
+
     def short_name(self, bio):
         """Everyday name for display: nickname or first name + last name (+ Jr./III), e.g. "Chuck Fleischmann"."""
         n = self.by_id[bio]["name"]
