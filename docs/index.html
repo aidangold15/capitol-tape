@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live feed · Capitol Tape (mockup)</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-page="feed">
+<div class="mock">Mockup · sample data · every member and trade on this page is fictional</div>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="index.html"><span class="brand-mark"></span>CAPITOL TAPE</a>
+    <nav class="nav">
+      <a href="index.html" class="on">Feed</a>
+      <a href="member.html" class="">Members</a>
+      <a href="#" data-soon>Tickers</a>
+      <a href="#" data-soon>Leaderboards</a>
+      <a href="#" data-soon>About the data</a>
+    </nav>
+    <label class="search"><input id="q" type="search" placeholder="Search member, ticker or company" autocomplete="off"><span class="kbd">/</span></label>
+  </div>
+</header>
+<div class="tape"><div class="tape-track"></div></div>
+<div class="notes">
+  <span>Amounts are disclosed as ranges, not exact figures</span>
+  <span>Trades can be reported up to 45 days after they happen</span>
+  <span>Source: House Clerk and Senate eFD filings</span>
+  <span>Not financial advice · for tracking and education only</span>
+</div>
+<main class="wrap">
+  <div class="page-head">
+    <div><h1>Live feed</h1><div class="sub">Newest disclosed trades first. Click a row to open the member.</div></div>
+    <div class="updated"><span class="live"></span>Updated Nov 30, 2026 · 11:05 UTC<br><span style="display:inline-block;margin-top:6px">Next refresh in ~6h</span></div>
+  </div>
+  <section class="kpis" id="kpis"></section>
+  <div class="grid">
+    <section class="panel">
+      <div class="filters" id="filters"></div>
+      <div class="tscroll">
+        <table id="feed">
+          <thead><tr><th>Disclosed</th><th>Member</th><th>Asset</th><th>Type</th><th>Amount</th><th>Traded</th><th class="r">Days to file</th><th>Owner</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty" id="feed-empty" hidden>No trades match these filters.</div>
+      <button class="more" id="more" type="button">SHOW MORE</button>
+    </section>
+    <aside class="rail">
+      <section class="panel" data-rank="Buy">
+        <div class="panel-head"><span class="panel-title">Most bought</span><span class="tabs"><button class="on" data-d="30">30D</button><button data-d="90">90D</button></span></div>
+        <ol class="rank"></ol>
+      </section>
+      <section class="panel" data-rank="Sell">
+        <div class="panel-head"><span class="panel-title">Most sold</span><span class="tabs"><button class="on" data-d="30">30D</button><button data-d="90">90D</button></span></div>
+        <ol class="rank"></ol>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span class="panel-title">Most active members</span><span class="panel-meta">90D · trades/week</span></div>
+        <ol class="rank" id="active"></ol>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><span class="panel-title">Latest filers</span><span class="panel-meta">by filing date</span></div>
+        <ol class="rank" id="filers"></ol>
+      </section>
+    </aside>
+  </div>
+</main>
+<footer class="foot"><div class="foot-inner">
+  <span><strong>Capitol Tape</strong> · a free, non-commercial public record of STOCK Act disclosures</span>
+  <span>Not financial advice. Amounts are disclosed ranges; trades can be filed up to 45 days late.</span>
+  <span>Member data and photos: <a href="https://github.com/unitedstates/congress-legislators">congress-legislators</a> (public domain)</span>
+</div></footer>
+<script src="assets/sample.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
