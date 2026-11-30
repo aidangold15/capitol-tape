@@ -21,7 +21,7 @@ import requests
 SRC = Path("data_cache/house")
 CHAMBERS = [("House", Path("data_cache/house")), ("Senate", Path("data_cache/senate"))]
 OUT = Path("docs/data")
-KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings", "outsideTerm"]
+KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings", "outsideTerm", "correction", "addedInAmendment", "origDate", "firstUrl", "notified"]
 
 
 SUFFIX = re.compile(r"(\s*[-,]?\s*(Class [A-C]\s*)?(Common Stock|Common Shares|Ordinary Shares|Common units?.*|American Depositary Shares.*|American Depository Shares.*|ADR|ADS|Sponsored ADR.*|New Common Stock|Common Sto?c?k?)\s*)+$", re.I)

@@ -44,7 +44,26 @@ def main():
                 if r["days"] < 0 or r["days"] > 3650:
                     r["dateIssue"] = True; r["days"] = None
             trades.append(r)
-    kept = reconcile(trades, report)
+    # Each Senate amendment names its original ("... for 10/21/2019 (Amendment 1)"). Link them, and read
+    # originals filed before 2020 (outside our window) so amendment rows can be matched to them.
+    import re as _re
+    allf = fs + (json.loads((OUT / "reference_originals.json").read_text()) if (OUT / "reference_originals.json").exists() else [])
+    link = {}
+    for a in fs:
+        if a["amended"]:
+            base = _re.sub(r"\s*\(Amendment.*$", "", a["title"])
+            link[a["url"]] = [(o["url"], o["filed"]) for o in allf if o["last"] == a["last"] and o["first"] == a["first"] and not o["amended"] and o["title"] == base]
+    refs = {}
+    for o in allf:
+        if o["filed"] >= "2020-01-01" or o["paper"]:
+            continue
+        bio, _ = d.match_senate(o["last"], o["first"], o["office"], o["filed"])
+        p = OUT / "html" / f"{o['uuid']}.html"
+        if bio and p.exists():
+            for r in senate.parse(p.read_text()) or []:
+                r.update({"member": bio, "url": o["url"], "disclosed": o["filed"], "docId": o["uuid"], "status": "New"})
+                refs.setdefault(bio, []).append(r)
+    kept = reconcile(trades, report, link=link, refs=refs)
     fix_names(kept)
     report["transactions"] = len(kept)
     for t in kept:

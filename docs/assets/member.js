@@ -37,7 +37,17 @@
   const lateT = dated.filter((t) => t.days > 45), late = lateT.length;
   const lateBy = {}; for (const t of lateT) (lateBy[t.url] = lateBy[t.url] || []).push(t);
   const bigLate = Object.values(lateBy).sort((a, b) => b.length - a.length)[0];
-  const lateNote = bigLate && late >= 20 && bigLate.length / late >= 0.5 ? ` ${bigLate.length.toLocaleString('en-US')} of these were reported in a single filing on ${C.date(bigLate[0].disclosed, 'y')}.` : '';
+  let lateNote = bigLate && late >= 20 && bigLate.length / late >= 0.5 ? ` ${bigLate.length.toLocaleString('en-US')} of these were reported in a single filing on ${C.date(bigLate[0].disclosed, 'y')}.` : '';
+  if (lateNote) {
+    const owners = new Set(bigLate.map((t) => t.owner));
+    const notes = bigLate.map((t) => t.notified).filter(Boolean).sort();
+    if (owners.size === 1 && !owners.has('Self')) lateNote += ` All were ${({ Spouse: 'spouse', Joint: 'joint', Child: 'dependent child' })[[...owners][0]]} trades.`;
+    if (notes.length === bigLate.length && C.ago(notes[0]) - C.ago(bigLate[0].disclosed) <= 14) {
+      const a = C.date(notes[0], 'y'), b = C.date(notes[notes.length - 1], 'y');
+      const sameMonth = a.slice(0, 3) === b.slice(0, 3) && a.slice(-4) === b.slice(-4);
+      lateNote += ` The filing says the member was notified of them on ${a === b ? a : sameMonth ? a.replace(/, \d{4}$/, '') + '–' + b.replace(/^\w+ /, '') : a.replace(/, \d{4}$/, '') + '–' + b}.`;
+    }
+  }
   const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999-12-31');            // first trade (timeline)
   const firstFiled = D.trades.filter((t) => t.member === m.id).reduce((a, t) => (t.disclosed < a ? t.disclosed : a), '9999-12-31');
   const nb = mine.filter((t) => t.type === 'Buy').length;

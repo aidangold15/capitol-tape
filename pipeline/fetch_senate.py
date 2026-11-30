@@ -13,4 +13,14 @@ if __name__ == "__main__":
             s.page(f)
         if i % 100 == 0:
             print(i, flush=True)
+    # Originals filed before 2020 that a later amendment corrects (needed to match amendment rows).
+    import re
+    need = {(f["last"], f["first"], re.sub(r"\s*\(Amendment.*$", "", f["title"])) for f in fs if f["amended"]}
+    old = [f for f in s.filings(since="01/01/2018 00:00:00") if f["filed"] < "2020-01-01"]
+    refs = [f for f in old if (f["last"], f["first"], f["title"]) in need]
+    for f in refs:
+        if not f["paper"]:
+            s.page(f)
+    (senate.CACHE / "reference_originals.json").write_text(json.dumps(refs))
+    print("pre-2020 originals referenced by amendments:", len(refs))
     print("done")

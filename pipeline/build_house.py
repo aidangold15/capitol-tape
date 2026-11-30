@@ -80,7 +80,39 @@ def main(first=2020):
     print("unreadable:", len(unreadable), unreadable[:10])
 
 
-def reconcile(trades, report):
+def _gap(a, b):
+    return abs((date.fromisoformat(b) - date.fromisoformat(a)).days)
+
+
+def _word(c):
+    w = re.sub(r"[^a-z0-9 ]", " ", (c or "").lower()).split()
+    return w[0] if w and len(w[0]) > 3 else None
+
+
+def _loose(t, c, rule):
+    """Is original row c the same trade as amendment row t, worded differently? Returns the reason or None.
+    Checked by hand on 20 cases (Nov 30): amendments fix tickers (foreign listing or share class), dates
+    (a few days, or the year), buy/sell, or full/partial sale."""
+    if not t.get("traded") or not c.get("traded"):
+        return None
+    same_asset = bool(t.get("ticker") and t.get("ticker") == c.get("ticker")) or bool(_word(t.get("company")) and _word(t.get("company")) == _word(c.get("company")))
+    if rule == 4 and same_asset and t["traded"] == c["traded"] and t["type"] == c["type"] and t.get("amountLo") == c.get("amountLo"):
+        return "owner corrected (self, spouse, joint or child)"
+    if c.get("owner") != t.get("owner"):
+        return None
+    if rule == 1 and same_asset and t["traded"] == c["traded"]:
+        return "same asset and date; buy/sell, sale size or amount corrected"
+    if rule == 2 and same_asset and t["type"] == c["type"]:
+        if _gap(t["traded"], c["traded"]) <= 3:
+            return "trade date corrected by up to 3 days"
+        if t["traded"][5:] == c["traded"][5:] and abs(int(t["traded"][:4]) - int(c["traded"][:4])) == 1:
+            return "year of the trade date corrected"
+    if rule == 3 and c.get("row") is not None and c.get("row") == t.get("row") and t["traded"] == c["traded"] and t["type"] == c["type"]:
+        return "ticker or asset name corrected (same row of the original)"
+    return None
+
+
+def reconcile(trades, report, link=None, refs=None):
     """Handle amendments and repeat reports so each trade is shown once.
 
     - Same trade (member, asset, date, type, amount, owner) in a LATER filing: keep the first report,
@@ -95,8 +127,20 @@ def reconcile(trades, report):
     full = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"], t["amountLo"], t["owner"],
                       (t.get("account") or "").lower(), (t.get("description") or "")[:120].lower())
     loose = lambda t: (t["member"], t["ticker"] or t["company"], t["traded"], t["type"])
-    out, by_full, by_loose = [], {}, {}
-    for t in sorted(trades, key=lambda t: (t["disclosed"], t["id"])):
+    out, by_full, by_loose, by_member = [], {}, {}, {}
+    ordered = sorted(trades, key=lambda t: (t["disclosed"], t["docId"], t["id"]))
+    # Within each filing, handle rows that exactly repeat an earlier report first, so looser matching
+    # (corrections) can't grab an original row that the amendment also repeats unchanged.
+    def exact_first(rows):
+        groups, cur = [], []
+        for t in rows:
+            if cur and (cur[-1]["disclosed"], cur[-1]["docId"]) != (t["disclosed"], t["docId"]):
+                groups.append(cur); cur = []
+            cur.append(t)
+        if cur: groups.append(cur)
+        for g in groups:
+            yield from sorted(g, key=lambda t: 0 if any(o["docId"] != t["docId"] and not o.get("_drop") for o in by_full.get(full(t), [])) else 1)
+    for t in exact_first(ordered):
         st = (t.get("status") or "").lower()
         t["filings"] = [t["url"]]
         if st.startswith("deleted"):
@@ -109,6 +153,7 @@ def reconcile(trades, report):
         prev = [o for o in by_full.get(full(t), []) if o["docId"] != t["docId"] and not o.get("_drop")]
         if prev:
             o = prev[0]
+            o["_matched"] = True
             if t["url"] not in o["filings"]:
                 o["filings"].append(t["url"])
             if st.startswith("amend"):
@@ -119,19 +164,54 @@ def reconcile(trades, report):
                 report["reported_again_in_later_filing"] += 1
             continue
         if st.startswith("amend"):
-            olds = [o for o in by_loose.get(loose(t), []) if o["docId"] != t["docId"] and not o.get("_drop")]
-            if olds:
-                o = olds[0]
-                o["_drop"] = True
-                t["filings"] = o["filings"] + [t["url"]]
-                t["disclosed"], t["days"], t["firstUrl"] = o["disclosed"], o.get("days"), o["url"]
-                report["amended_with_corrections"] += 1
-            else:
-                report["amended_new_trades"] += 1
             t["amended"] = True
+            # Candidates: the original report(s) this amendment corrects. Senate amendments name their original
+            # (link); House ones don't, so use the member's earlier filings from the past 3 years (some amendments come over a year later).
+            if link is not None:
+                urls = {u for u, _ in link.get(t["url"], [])}
+                pool = [o for o in by_member.get(t["member"], []) if o["url"] in urls] + [r for r in (refs or {}).get(t["member"], []) if r["url"] in urls]
+            else:
+                pool = [o for o in by_member.get(t["member"], []) if o["disclosed"] < t["disclosed"] and _gap(o["disclosed"], t["disclosed"]) <= 1100]
+            pool = [o for o in pool if not o.get("_drop") and not o.get("_matched") and o["docId"] != t["docId"]]
+            hit = None
+            for rule in (1, 2, 3, 4):
+                for o in pool:
+                    why = _loose(t, o, rule)
+                    if why:
+                        hit = (o, why)
+                        break
+                if hit:
+                    break
+            if hit:
+                o, why = hit
+                o["_matched"] = True
+                if o in out:
+                    o["_drop"] = True
+                t["filings"] = o.get("filings", [o["url"]]) + [t["url"]]
+                t["disclosed"], t["firstUrl"], t["correction"] = o["disclosed"], o["url"], why
+                t["days"] = _gap(t["traded"], o["disclosed"]) if t.get("traded") else None
+                report[f"amendment matched to original: {why}"] += 1
+            else:
+                # Genuinely new in the amendment (as far as we can tell). Be lenient: count days from the
+                # original report's date when we know it, and tag it.
+                t["addedInAmendment"] = True
+                orig = None
+                if link is not None and link.get(t["url"]):
+                    orig = min(d for _, d in link[t["url"]])
+                elif t.get("traded"):
+                    earlier = [o["disclosed"] for o in by_member.get(t["member"], []) if t["traded"] <= o["disclosed"] < t["disclosed"]
+                               and not (o.get("status") or "").lower().startswith("amend")]
+                    orig = min(earlier) if earlier else None
+                if orig and t.get("traded") and orig >= t["traded"]:
+                    t["origDate"] = orig
+                    t["days"] = _gap(t["traded"], orig)
+                report["added in an amendment (no match in original)"] += 1
+                if (t.get("days") or 0) > 45:
+                    report["added in an amendment: 45+ days counting from original report"] += 1
         out.append(t)
         by_full.setdefault(full(t), []).append(t)
         by_loose.setdefault(loose(t), []).append(t)
+        by_member.setdefault(t["member"], []).append(t)
     kept = [t for t in out if not t.get("_drop")]
     same_filing = Counter(full(t) + (t["docId"],) for t in kept)
     report["repeat_rows_within_one_filing_kept"] = sum(v - 1 for v in same_filing.values() if v > 1)
