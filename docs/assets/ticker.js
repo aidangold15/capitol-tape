@@ -1,12 +1,14 @@
 /* Stock (ticker) page. */
 (function () {
   'use strict';
+  const TK = (new URLSearchParams(location.search).get('t') || 'NVDA').toUpperCase();
+  window.CT.ready(['t/' + TK.replace('/', '_')]).then(function () {
   const C = window.CT, D = C.D, $ = C.$;
-  const stocks = D.trades.filter((t) => t.asset === 'Stock');
-  const counts = {}; for (const t of stocks) counts[t.ticker] = (counts[t.ticker] || 0) + 1;
+  const counts = {};
+  if (D.tickers) for (const [k, v] of Object.entries(D.tickers)) counts[k] = v.n; else for (const t of D.trades) if (t.asset === 'Stock') counts[t.ticker] = (counts[t.ticker] || 0) + 1;
   const popular = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 8);
-  const tk = (new URLSearchParams(location.search).get('t') || popular[0]).toUpperCase();
-  const all = stocks.filter((t) => t.ticker === tk);
+  const tk = TK;
+  const all = D.trades.filter((t) => t.ticker === tk);
   const ref = all[0] || { ticker: tk, company: tk };
   const short = ref.company.replace(/ (Inc|Corp|Co|Corporation|Holdings|Platforms|Technologies|Group|Wholesale)\b.*$/, '');
   document.title = `${short} (${tk}) · Capitol Tape (mockup)`;
@@ -56,4 +58,5 @@
     <div class="date" data-l="Trade date"><span class="num">${C.date(t.traded, 'y')}</span></div>
     <div class="date" data-l="Reported"><span class="num">${C.date(t.disclosed, 'y')}</span></div>
     <div class="r" data-l="Days to report">${C.days(t)}</div></div>`).join('');
+  });
 })();

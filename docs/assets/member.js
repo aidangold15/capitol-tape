@@ -1,9 +1,11 @@
 /* Member page. */
 (function () {
   'use strict';
+  const MID = new URLSearchParams(location.search).get('id') || (window.SAMPLE ? 'whitcombe' : null);
+  window.CT.ready(MID ? ['m/' + MID] : []).then(function () {
   const C = window.CT, D = C.D, $ = C.$;
-  const id = new URLSearchParams(location.search).get('id') || 'whitcombe';
-  const m = C.byId[id] || C.byId.whitcombe;
+  if (!MID || !C.byId[MID]) return directory(C);
+  const m = C.byId[MID];
   const mine = D.trades.filter((t) => t.member === m.id);
   const nm = m.name, last = m.name.split(' ').slice(-1)[0];
   document.title = `${m.name} · Capitol Tape (mockup)`;
@@ -19,7 +21,7 @@
       <div class="mline"><span class="party ${m.party}">${C.PARTY[m.party]}</span><span class="dot">·</span>${C.place(m)}<span class="dot">·</span>${served}</div>
       <div class="comms" aria-label="Committees">${m.committees.map((c, i) => `<span class="comm">${C.esc(c)}${m.subcommittees && m.subcommittees[i] ? `<span class="sub">${C.esc(m.subcommittees[i])}</span>` : ''}</span>`).join('')}</div>
     </div>
-    <div class="acts"><a class="btn" href="#">Original filings ↗</a></div>`;
+    <div class="acts"><a class="btn" href="https://disclosures-clerk.house.gov/FinancialDisclosure" target="_blank" rel="noopener">Original filings ↗</a></div>`;
 
   // ---- at a glance ----
   const tick = {};
@@ -32,7 +34,7 @@
   $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> since ${C.date(first, 'my')}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / mine.length * 100)}% were buys. ${late ? `<b class="late">${late} ${late === 1 ? 'was' : 'were'} reported late</b>, more than 45 days after the trade.` : 'Every trade was reported within the 45-day limit.'}`;
 
   // ---- stat cards ----
-  const lo = mine.reduce((s, t) => s + t.amountLo, 0), hi = mine.reduce((s, t) => s + t.amountHi, 0);
+  const lo = mine.reduce((s, t) => s + (t.amountLo || 0), 0), hi = mine.reduce((s, t) => s + (t.amountHi ?? t.amountLo ?? 0), 0);
   $('#stats').innerHTML = [
     ['Trades disclosed', `${mine.length}`, `since ${C.date(first, 'my')}`],
     [`Estimated value traded ${C.info('Members only report each trade as a range (for example $1,001 to $15,000), so the true total is somewhere between these two numbers.')}`, `${C.money(lo)}<small>to</small> ${C.money(hi)}`, 'the range for every trade, added up'],
@@ -69,7 +71,7 @@
     $('#trows').innerHTML = rows.slice(0, st.shown).map((t, i) => {
       return `<div class="row">
         <div class="date" data-l="Trade date"><span class="num">${C.date(t.traded, 'y')}</span></div>
-        <div class="date" data-l="Reported"><span class="num">${C.date(t.disclosed, 'y')}</span></div>
+        <div class="date" data-l="Reported">${t.url ? `<a class="num" href="${t.url}" target="_blank" rel="noopener" data-tip="Open the original filing (PDF)">${C.date(t.disclosed, 'y')} ↗</a>` : `<span class="num">${C.date(t.disclosed, 'y')}</span>`}</div>
         <div class="full">${C.stock(t)}</div>
         <div>${C.side(t)}</div>
         <div data-l="Amount">${C.amount(t)}</div>
@@ -83,4 +85,22 @@
   table();
 
   C.onResize(() => { drawTl(); drawDays(); });
+  });
+
+  // Members index: shown when no member is picked.
+  function directory(C) {
+    const $ = C.$;
+    document.title = 'Members · Capitol Tape';
+    const list = [...C.D.members].sort((a, b) => (b.n || 0) - (a.n || 0));
+    $('main').innerHTML = `<div class="head"><div><h1>Members</h1><p class="lede">Every member of Congress with at least one disclosed trade since 2020, most active first.</p></div></div>
+      <div class="filters"><label class="search" style="margin:0;width:320px"><input id="mq" type="search" placeholder="Filter by name or state" aria-label="Filter members"></label><span class="count" id="mcount"></span></div>
+      <div class="members-grid" id="mlist"></div>`;
+    const draw = (q) => {
+      const f = list.filter((m) => !q || (m.name + ' ' + (C.STATES[m.state] || '') + ' ' + m.state).toLowerCase().includes(q));
+      $('#mcount').textContent = C.plural(f.length, 'member');
+      $('#mlist').innerHTML = f.map((m) => `<a class="mcard" href="member.html?id=${m.id}">${C.avatar(m, 44)}<div class="who-t"><span class="who-name">${C.title(m)} ${C.esc(m.name)}</span><span class="who-sub"><span class="party ${m.party}">${C.seat(m)}</span> · ${C.plural(m.n || 0, 'trade')}${m.until ? ' · Former' : ''}</span></div></a>`).join('');
+    };
+    $('#mq').addEventListener('input', (e) => draw(e.target.value.trim().toLowerCase()));
+    draw('');
+  }
 })();

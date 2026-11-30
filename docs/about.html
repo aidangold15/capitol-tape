@@ -21,7 +21,7 @@
       <li><strong>The Clerk of the House</strong> for representatives (<a href="https://disclosures-clerk.house.gov/FinancialDisclosure">disclosures-clerk.house.gov</a>)</li>
       <li><strong>The Secretary of the Senate</strong> for senators (<a href="https://efdsearch.senate.gov/">efdsearch.senate.gov</a>)</li>
     </ul>
-    <p>We download new filings every day, read them automatically and link every trade back to its original filing. We show trades from 2020 onward.</p>
+    <p>We download new filings every day, read them automatically and link every trade back to its original filing. We show trades from 2020 onward. <strong>Right now the site covers the House only.</strong> Senate trades are coming next.</p>
 
     <h2>Why trades show up late</h2>
     <p>Members have <strong>up to 45 days</strong> after a trade to report it (30 days from when they learn of it, and never more than 45 days after the trade). So a trade made today might not appear here for six weeks. We show the trade date, the report date and the number of days in between. Anything over 45 days is marked <span class="late">Late</span>.</p>
@@ -48,11 +48,12 @@
     <p>Member photos are official public-domain portraits from the <a href="https://github.com/unitedstates/images">unitedstates/images</a> project. Member details and committees come from <a href="https://github.com/unitedstates/congress-legislators">congress-legislators</a> (public domain).</p>
   </article>
 </main>
-<script src="assets/sample.js"></script>
 <script src="assets/common.js"></script>
 <script>
+  window.CT.ready([]).then(() => {
   document.getElementById('brackets').innerHTML = [['$1,001 – $15,000', 1], ['$15,001 – $50,000', 2], ['$50,001 – $100,000 and $100,001 – $250,000', 3], ['$250,001 – $500,000 and $500,001 – $1,000,000', 4], ['Over $1,000,000 (several brackets, up to “over $50,000,000”)', 5]]
     .map(([r, n]) => `<tr><td class="num">${r}</td><td>${CT.meter(n)} <span class="c3" style="margin-left:6px">${n} of 5</span></td></tr>`).join('');
+  });
 </script>
 </body>
 </html>

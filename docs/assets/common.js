@@ -1,16 +1,16 @@
 /* Shared helpers, page chrome (header, notes, footer), tooltip and charts. */
 (function () {
   'use strict';
-  const D = window.SAMPLE;
   const DAY = 86400000;
-  const TODAY = Date.parse(D.today);
-  const byId = Object.fromEntries(D.members.map((m) => [m.id, m]));
+  let D = { today: new Date().toISOString().slice(0, 10), members: [], trades: [], noLogo: [] };
+  let TODAY = Date.parse(D.today);
+  let byId = {};
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const STATES = { OH: 'Ohio', MT: 'Montana', NM: 'New Mexico', MN: 'Minnesota', WA: 'Washington', TX: 'Texas', GA: 'Georgia', MD: 'Maryland', KS: 'Kansas', VT: 'Vermont', MI: 'Michigan', FL: 'Florida', CO: 'Colorado', NC: 'North Carolina' };
+  const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming', DC: 'District of Columbia', PR: 'Puerto Rico', GU: 'Guam', VI: 'U.S. Virgin Islands', AS: 'American Samoa', MP: 'Northern Mariana Islands' };
   const PARTY = { D: 'Democrat', R: 'Republican', I: 'Independent' };
 
   // Company logos: logoapi.sh (no key, no credit required). Our initials tile is the fallback.
@@ -22,8 +22,9 @@
     if (n >= 1e3) return '$' + Math.round(n / 1e3) + 'K';
     return '$' + n;
   }
-  const range = (t) => money(t.amountLo) + '–' + money(t.amountHi);
-  const full = (n) => '$' + n.toLocaleString('en-US');
+  const range = (t) => t.amountLo == null ? 'Not stated' : t.amountHi == null ? 'Over ' + money(t.amountLo - 1) : t.amountLo === t.amountHi ? money(t.amountLo) : money(t.amountLo) + '–' + money(t.amountHi);
+  const full = (n) => '$' + Number(n).toLocaleString('en-US');
+  const fullRange = (t) => t.amountLo == null ? 'Amount not stated' : t.amountHi == null ? `Over ${full(t.amountLo - 1)}` : t.amountLo === t.amountHi ? `Exactly ${full(t.amountLo)}` : `${full(t.amountLo)} to ${full(t.amountHi)}`;
   function date(s, opt) {
     const [y, m, d] = s.split('-').map(Number);
     if (opt === 'long') return `${MONTH[m - 1]} ${d}, ${y}`;
@@ -33,20 +34,20 @@
   const ago = (s) => Math.round((TODAY - Date.parse(s)) / DAY);
   const agoText = (s) => { const n = ago(s); return n === 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; };
   const pad = (n) => String(n).padStart(2, '0');
-  const seat = (m) => (m.chamber === 'House' ? `${m.party}-${m.state}-${pad(m.district)}` : `${m.party}-${m.state}`);
+  const seat = (m) => (m.chamber === 'House' ? `${m.party}-${m.state}-${m.district ? pad(m.district) : 'AL'}` : `${m.party}-${m.state}`);
   const title = (m) => (m.chamber === 'Senate' ? 'Sen.' : 'Rep.');
   const ord = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
-  const place = (m) => (m.chamber === 'House' ? `${STATES[m.state]}, ${ord(m.district)} District` : `${STATES[m.state]}, U.S. Senate`);
+  const place = (m) => (m.chamber === 'House' ? `${STATES[m.state] || m.state}, ${m.district ? ord(m.district) + ' District' : 'At-large'}` : `${STATES[m.state] || m.state}, U.S. Senate`);
   const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); const h = s.length >> 1; return s.length % 2 ? s[h] : Math.round((s[h - 1] + s[h]) / 2); };
   const plural = (n, w, p) => `${n} ${n === 1 ? w : (p || w + 's')}`;
-  const verb = (t) => (t.type === 'Buy' ? 'Bought' : 'Sold');
+  const verb = (t) => (t.type === 'Buy' ? 'Bought' : t.type === 'Sell' ? 'Sold' : 'Exchanged');
   const OWNER = { Self: 'the member', Spouse: 'their spouse', Joint: 'the member and spouse jointly', Child: 'a dependent child' };
 
   // Amount brackets → 1–5 size steps.
   const BRACKETS = [[15000, 1, 'under $15K'], [50000, 2, '$15K–$50K'], [250000, 3, '$50K–$250K'], [1000000, 4, '$250K–$1M'], [Infinity, 5, 'over $1M']];
-  const step = (t) => BRACKETS.find((b) => t.amountHi <= b[0])[1];
+  const step = (t) => (t.amountLo == null ? 1 : BRACKETS.find((b) => (t.amountHi == null ? Infinity : t.amountHi) <= b[0])[1]);
   const meter = (n) => `<span class="meter" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? 'f' : ''}"></i>`).join('')}</span>`;
-  const amount = (t) => `<span class="amt" data-tip="${esc(`<span class='tip-h'>${full(t.amountLo)} to ${full(t.amountHi)}</span>Members only report a range, not the exact amount. The bars show the size: ${step(t)} of 5.`)}">${meter(step(t))}<span class="num">${range(t)}</span></span>`;
+  const amount = (t) => `<span class="amt" data-tip="${esc(`<span class='tip-h'>${fullRange(t)}</span>Members only report a range, not the exact amount. The bars show the size: ${step(t)} of 5.`)}">${meter(step(t))}<span class="num">${range(t)}</span></span>`;
   const sizeLegend = () => `<span>Amount size:</span>${BRACKETS.map((b) => `<span>${meter(b[1])}${b[2]}</span>`).join('')}`;
 
   // ---------- pictures ----------
@@ -81,13 +82,14 @@
     return `<div class="rk">${logo(t.ticker, 32)}<div class="rk-t"><a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a><span class="co">${esc(t.company)}${sub ? ' · ' + sub : ''}</span></div></div>`;
   }
   function days(t) {
+    if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days.")}">?</span>`;
     const cls = t.days > 45 ? 'late' : t.days >= 40 ? 'near' : '';
     const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, ${t.days - 45} days past the 45-day legal limit.`
       : t.days >= 40 ? `Reported <b>${t.days} days</b> after the trade, close to the 45-day legal limit.` : `Reported <b>${t.days} days</b> after the trade. The legal limit is 45 days.`;
     return `<span data-tip="${esc(tip)}"><span class="num ${cls}">${t.days}</span>${t.days > 45 ? '<span class="late-tag">Late</span>' : ''}</span>`;
   }
   const info = (text) => `<i class="info" tabindex="0" role="img" aria-label="More info" data-tip="${esc(text)}">i</i>`;
-  const tradeSentence = (t, m) => `<span class="tip-h">${verb(t)} ${esc(t.ticker ? t.company + ' (' + t.ticker + ')' : t.company)}</span>${m ? esc(title(m) + ' ' + m.name) + ' · ' : ''}${date(t.traded, 'y')}<br>${full(t.amountLo)} to ${full(t.amountHi)}, owned by ${OWNER[t.owner]}.<br>Reported ${t.days} days later${t.days > 45 ? ' (late)' : ''}.`;
+  const tradeSentence = (t, m) => `<span class="tip-h">${verb(t)} ${esc(t.ticker ? t.company + ' (' + t.ticker + ')' : t.company)}</span>${m ? esc(title(m) + ' ' + m.name) + ' · ' : ''}${date(t.traded, 'y')}<br>${fullRange(t)}, owned by ${OWNER[t.owner]}.<br>${t.days == null ? 'Trade date in the filing looks like a typo.' : `Reported ${t.days} days later${t.days > 45 ? ' (late)' : ''}.`}`;
 
   // ---------- tooltip ----------
   const tip = document.createElement('div');
@@ -117,7 +119,7 @@
     const page = document.body.dataset.page;
     const links = NAV.map(([k, h, l]) => `<a href="${h}" class="${k === page ? 'on' : ''}">${l}</a>`).join('');
     document.body.insertAdjacentHTML('afterbegin', `
-      <div class="mock">Design mockup. Every member and trade shown here is made up.</div>
+      <div class="mock">${window.SAMPLE ? 'Design mockup. Every member and trade shown here is made up.' : 'Early version: House trades from 2020 on. Senate trades are coming next.'}</div>
       <header class="top"><div class="top-in">
         <a class="brand" href="index.html"><span class="brand-mark"></span><span>Capitol Tape</span></a>
         <nav class="nav" aria-label="Main">${links}</nav>
@@ -215,9 +217,25 @@
     s.addEventListener('mouseleave', hideTip);
   }
 
+  function setData(d) {
+    D = d; TODAY = Date.parse(d.today); byId = Object.fromEntries(d.members.map((m) => [m.id, m]));
+    Object.assign(window.CT, { D, TODAY, byId });
+  }
+  /* Load the published JSON (or use the mockup's sample data). need: e.g. ['recent'], ['m/A000370'], ['t/NVDA']. */
+  async function ready(need = []) {
+    if (window.SAMPLE) { setData(window.SAMPLE); return D; }
+    const get = (p) => fetch('data/' + p + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const [meta, mem, tks, ...rest] = await Promise.all([get('meta'), get('members'), get('tickers'), ...need.map(get)]);
+    const members = Object.values(mem || {}).map((m) => ({ ...m, bioguide: m.id, committees: (m.committees || []).map((c) => c.name), subcommittees: (m.committees || []).map((c) => c.subs[0] || null) }));
+    const trades = [].concat(...rest.map((x) => x || []));
+    setData({ today: (meta && meta.today) || new Date().toISOString().slice(0, 10), members, trades, meta, tickers: tks || {}, noLogo: Object.keys(tks || {}).filter((k) => !tks[k].logo) });
+    const st = $('.stamp'); if (st && meta) st.innerHTML = `<i></i>Updated ${new Date(meta.updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    return D;
+  }
+
   function onResize(fn) { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fn, 150); }); }
 
-  window.CT = { D, DAY, TODAY, byId, $, $$, esc, money, range, full, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
+  window.CT = { D, DAY, TODAY, byId, ready, $, $$, esc, money, range, full, fullRange, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
     step, meter, amount, rankStock, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
   chrome();
 })();

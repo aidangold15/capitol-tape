@@ -1,6 +1,7 @@
 /* Feed page: latest disclosed trades, grouped by filing. */
 (function () {
   'use strict';
+  window.CT.ready(['recent']).then(function () {
   const C = window.CT, D = C.D, $ = C.$;
   const st = { chamber: 'all', party: 'all', side: 'all', asset: 'stocks', min: 0, period: 90, q: '', shown: 25 };
   const qp = new URLSearchParams(location.search).get('q'); if (qp) st.q = qp.toLowerCase();
@@ -27,7 +28,7 @@
     sel('side', [['all', 'Buys & sells'], ['Buy', 'Buys only'], ['Sell', 'Sells only']], st.side) +
     sel('asset', [['stocks', 'Stocks only'], ['all', 'All assets'], ['Option', 'Options'], ['Fund', 'Funds'], ['Bond', 'Bonds'], ['Crypto', 'Crypto']], st.asset) +
     sel('min', [[0, 'Any amount'], [15001, '$15K or more'], [50001, '$50K or more'], [250001, '$250K or more'], [1000001, '$1M or more']], st.min) +
-    sel('period', [[30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last 12 months'], [99999, 'Since 2020']], st.period) +
+    sel('period', [[30, 'Last 30 days'], [90, 'Last 90 days'], [365, 'Last 12 months']], st.period) +
     '';
   for (const k of ['chamber', 'party', 'side', 'asset', 'min', 'period']) {
     $('#f-' + k).addEventListener('change', (e) => { st[k] = ['min', 'period'].includes(k) ? +e.target.value : e.target.value; st.shown = 25; render(); });
@@ -70,9 +71,9 @@
     if (g.length === 1) return single(g[0], m).replace('<div class="date" data-l="Traded">', `<div class="date" data-l="Traded">`) ;
     const b = g.filter((t) => t.type === 'Buy').length, s = g.length - b;
     const tks = [...new Set(g.map((t) => t.ticker).filter(Boolean))];
-    const lo = g.reduce((a, t) => a + t.amountLo, 0), hi = g.reduce((a, t) => a + t.amountHi, 0);
+    const lo = g.reduce((a, t) => a + (t.amountLo || 0), 0), hi = g.reduce((a, t) => a + (t.amountHi ?? t.amountLo ?? 0), 0);
     const lateN = g.filter((t) => t.days > 45).length;
-    const dmin = Math.min(...g.map((t) => t.days)), dmax = Math.max(...g.map((t) => t.days));
+    const dd = g.map((t) => t.days).filter((x) => x != null); const dmin = dd.length ? Math.min(...dd) : null, dmax = dd.length ? Math.max(...dd) : null;
     const traded = g.map((t) => t.traded).sort();
     const id = 'k' + i;
     return `<div class="row grp" data-k="${id}" role="button" tabindex="0" aria-expanded="false">
@@ -81,7 +82,7 @@
       <div class="mix">${b ? `<b class="b">${b}</b> buy${b > 1 ? 's' : ''}` : ''}${b && s ? '<br>' : ''}${s ? `<b class="s">${s}</b> sell${s > 1 ? 's' : ''}` : ''}</div>
       <div data-l="Total amount"><span class="amt" data-tip="${C.esc(`<span class='tip-h'>${C.full(lo)} to ${C.full(hi)} in total</span>The sum of the ranges for these ${g.length} trades.`)}"><span class="num">${C.money(lo)}–${C.money(hi)}</span></span></div>
       <div class="date" data-l="Traded"><span class="num">${C.date(traded[0])}</span>${traded[0] !== traded[traded.length - 1] ? `<small>to ${C.date(traded[traded.length - 1])}</small>` : ''}</div>
-      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} late</small>` : ''}</div>
+      <div class="date r" data-l="Days to report"><span class="num ${dmax > 45 ? 'late' : dmax >= 40 ? 'near' : ''}">${dmin == null ? '?' : dmin === dmax ? dmin : dmin + '–' + dmax}</span>${lateN ? `<small class="late">${lateN} late</small>` : ''}</div>
       ${chev}</div>
       <div class="kids" id="${id}">${g.map((t) => single(t, m, true)).join('')}</div>`;
   }
@@ -131,4 +132,5 @@
   const fil = new Map();
   for (const t of D.trades) { const k = t.member + t.disclosed; if (!fil.has(k)) fil.set(k, { m: C.byId[t.member], d: t.disclosed, n: 0 }); fil.get(k).n++; }
   $('#filers').innerHTML = [...fil.values()].slice(0, 5).map((f) => `<li><div class="grow">${C.who(f.m, 36, { sub: `${C.plural(f.n, 'trade')} · <span class="party ${f.m.party}">${C.seat(f.m)}</span>` })}</div><span class="val">${C.date(f.d)}</span></li>`).join('');
+  });
 })();

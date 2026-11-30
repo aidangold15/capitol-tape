@@ -1,6 +1,7 @@
 /* Leaderboards page. */
 (function () {
   'use strict';
+  window.CT.ready(['recent']).then(function () {
   const C = window.CT, D = C.D, $ = C.$;
   const bar = (v, max, col) => `<span class="lbar"><i style="width:${(v / max * 100).toFixed(1)}%;${col ? 'background:' + col : ''}"></i></span>`;
   function draw(days) {
@@ -22,4 +23,5 @@
   const fil = new Map();
   for (const t of D.trades) { const k = t.member + t.disclosed; if (!fil.has(k)) fil.set(k, { m: C.byId[t.member], d: t.disclosed, n: 0, late: 0 }); const f = fil.get(k); f.n++; if (t.days > 45) f.late++; }
   $('#b-latest').innerHTML = [...fil.values()].slice(0, 8).map((f) => `<a class="mcard" href="member.html?id=${f.m.id}">${C.avatar(f.m, 44)}<div class="who-t"><span class="who-name">${C.title(f.m)} ${C.esc(f.m.name)}</span><span class="who-sub">${C.plural(f.n, 'trade')} · filed ${C.date(f.d)}${f.late ? ` · <span class="late">${f.late} late</span>` : ''}</span></div></a>`).join('');
+  });
 })();
