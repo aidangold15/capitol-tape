@@ -20,7 +20,7 @@ API = "https://www.bargo.ai/free-apis/congress/v1/trades"
 
 def norm(s):
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z ]", " ", s).split()
+    return [w for w in re.sub(r"[^a-z ]", " ", s).split() if w not in ("jr", "sr", "ii", "iii", "iv", "hon", "dr")]
 
 
 def main():
