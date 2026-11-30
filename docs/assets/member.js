@@ -45,7 +45,7 @@
   if (papers.length) {
     $('#glance').insertAdjacentHTML('afterend', `<div class="paper-note"><span class="paper-tag"><i aria-hidden="true"></i></span><span><b>${papers.length} of ${C.plural(nFilings, 'filing')}</b> ${papers.length === 1 ? 'is' : 'are'} on paper and couldn’t be read, so the trades in ${papers.length === 1 ? 'it aren’t' : 'them aren’t'} counted here.</span><a href="#paper-filings">View originals</a></div>`);
   }
-  $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late.toLocaleString('en-US')} ${late === 1 ? 'was' : 'were'} reported more than 45 days after the trade.</b>` : 'Every trade was reported within 45 days.'}`;
+  $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}${tops.length ? `, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}` : ''}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late.toLocaleString('en-US')} ${late === 1 ? 'was' : 'were'} reported more than 45 days after the trade.</b>` : 'Every trade was reported within 45 days.'}`;
 
   // ---- stat cards ----
   const tot = C.sumRange(mine);
@@ -53,7 +53,7 @@
     ['Trades disclosed', `${mine.length.toLocaleString('en-US')}`, `in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? `, plus ${C.plural(papers.length, 'paper filing')}` : ''}`],
     [`Estimated value traded ${C.info(tot.tip)}`, `${C.money(tot.lo)}<small>to${tot.open ? ' over' : ''}</small> ${C.money(tot.hi)}`, 'the range for every trade, added up'],
     ['Reported after 45 days', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade.${lateNote}${dated.length < mine.length ? ` ${mine.length - dated.length} not counted (unclear date or outside term).` : ''}`],
-    ['Most traded stock', tops[0] ? `<span class="tk" style="font-size:inherit">${tops[0].t.ticker}</span><small>${C.plural(tops[0].b + tops[0].s, 'trade')}</small>` : '—', tops[0] ? `${C.plural(tops[0].b, 'buy')} and ${C.plural(tops[0].s, 'sell')} of ${C.esc(short(tops[0].t.company))}` : 'no stock trades yet'],
+    ['Most traded stock', tops[0] ? `<span class="tk" style="font-size:inherit">${tops[0].t.ticker}</span><small>${C.plural(tops[0].b + tops[0].s, 'trade')}</small>` : '—', tops[0] ? `${C.plural(tops[0].b, 'buy')} and ${C.plural(tops[0].s, 'sell')} of ${C.esc(short(tops[0].t.company))}` : 'no stock trades with a ticker'],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
   // ---- timeline ----

@@ -23,7 +23,9 @@ A static site on GitHub Pages (`docs/` on `main`) tracking STOCK Act trade discl
 - "About the data" page: sources, 45-day delay, ranges, paper filings, non-commercial rule.
 
 ## Status
-- LIVE with real House data (2020 on), published Nov 30, 2026. Senate is next.
+- LIVE with House + Senate data (filings from 2020 on). House live Nov 30, 2026; Senate live Nov 30, 2026.
+- Senate pipeline: `pipeline/senate.py` (eFD session, HTML table reader) → `fetch_senate.py` → `build_senate.py` (same reconcile rules) → `site_data.py` combines both chambers. Spot-check: `python -m pipeline.spotcheck_senate 50` (browser-read rows + screenshots).
+- Trades first reported in an amendment count days from the amendment date. Trades dated outside the member's term: `outsideTerm`, not counted toward 45 days. Assets with no ticker show "No ticker in filing".
 - Pipeline: `pipeline/fetch_house.py` (download) → `build_house.py` (parse, match members, reconcile amendments) → `site_data.py` (docs/data JSON). Daily: `.github/workflows/house.yml`. Parse cache in data_cache (bump PARSER_VERSION in build_house.py when parsing changes).
 - Reconcile rules: same trade in a later filing → shown once, tag "Amended" or "Reported twice", both filings linked, days from first report. Amendment with changed details replaces the original. "Deleted" rows remove the original. Repeats within one filing, or same trade in different accounts, are real separate trades (checked against PDFs).
 - Paper filings: listed in feed/member pages with link, not parsed. "Date unclear" (trade date after report or 10+ yrs before): days = null, excluded from late counts.

@@ -117,7 +117,12 @@
       if (d !== last) { html += `<div class="dsep"><span>Filed ${C.date(d, 'long').replace(', 2026', '')}</span><span class="c3">${C.agoText(d)}</span></div>`; last = d; }
       html += row(g, i);
     });
-    $('#rows').innerHTML = html || '<div class="empty">No trades match these filters. Try a longer time period or “All assets”.</div>';
+    let empty = '<div class="empty">No trades match these filters. Try a longer time period or “All assets”.</div>';
+    if (!html && st.q) {
+      const ms = C.D.members.filter((m) => C.matchesQuery(st.q, m)).slice(0, 6);
+      if (ms.length) empty = `<div class="empty">No trades in this time period match “${C.esc(st.q)}”. See all of their trades:<div class="members-grid" style="margin-top:16px;text-align:left">${ms.map((m) => `<a class="mcard" href="member.html?id=${m.id}">${C.avatar(m, 36)}<div class="who-t"><span class="who-name">${C.title(m)} ${C.esc(m.name)}</span><span class="who-sub">${C.plural(m.n || 0, 'trade')} since 2020</span></div></a>`).join('')}</div></div>`;
+    }
+    $('#rows').innerHTML = html || empty;
     $('#more').hidden = gs.length <= st.shown;
     $('#more').textContent = `Show ${Math.min(25, gs.length - st.shown)} more filings`;
   }
