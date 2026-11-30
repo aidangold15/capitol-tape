@@ -89,8 +89,14 @@ def main():
         if same_day:
             docs = sorted({t["url"].rsplit("/", 1)[1][:-4] for t in same_day})
             near = [t for t in mine if t.get("traded") == tdate(x) and t.get("kind") != "paper"]
+            from datetime import date as _d
+            dd = lambda a, b: abs((_d.fromisoformat(a) - _d.fromisoformat(b)).days)
+            alt = lambda a, b: re.sub(r"[^A-Z]", "", a) == re.sub(r"[^A-Z]", "", b)
             print("  missed row -> our filings that day:", docs, "| our rows with the same trade date:", len(near),
-                  "| same date+ticker but different buy/sell:", any((t.get("ticker") or "") == tick(x) for t in near))
+                  "| same date+ticker, other buy/sell:", any((t.get("ticker") or "") == tick(x) for t in near),
+                  "| same ticker within 3 days:", any((t.get("ticker") or "") == tick(x) and t.get("traded") and dd(t["traded"], tdate(x)) <= 3 for t in mine),
+                  "| ticker written differently (e.g. BRK.B/BRK-B):", any(t.get("ticker") and alt(t["ticker"], tick(x)) and t.get("traded") == tdate(x) for t in mine),
+                  "| Bargo ticker empty:", not tick(x), "| type word:", str(get(x, "type"))[:12])
 
     print("\nRESULT (Bargo's most recent House trades vs ours):")
     for k, v in reasons.most_common():
