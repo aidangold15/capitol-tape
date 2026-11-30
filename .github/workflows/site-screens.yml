@@ -1,0 +1,25 @@
+name: Site screenshots
+# Takes screenshots of the live site and saves them on the `screenshots` branch (never main).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/site_screens.js, .github/workflows/site-screens.yml]
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: npm i playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: sleep 60 && mkdir -p shots && node scripts/site_screens.js
+      - name: Save to screenshots branch
+        run: |
+          cd shots
+          git init -q -b screenshots && git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Screenshots ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" screenshots
