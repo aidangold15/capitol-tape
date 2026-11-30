@@ -72,6 +72,26 @@ def main():
             why = "no filing from this member on that date in our data"
         reasons[why] += 1
         ids.setdefault(why, []).append(doc)
+    # Diagnose with OUR data only (prints our member IDs and official House filing numbers, never Bargo's records).
+    print("\nDIAGNOSIS")
+    for x in rows:
+        nm = who(x)
+        mine = [t for t in ours if nm and last.get(t["member"]) in nm]
+        if not mine:
+            cands = [bio for bio, m in members.items() if nm and norm(m["name"])[-1] in nm]
+            print("  member not in our data -> similar member IDs of ours:", cands[:3] or "none",
+                  "| Bargo chamber field:", get(x, "chamber"), "| slug looks like ours:", any(norm(m["name"])[-1] in str(get(x, "member_slug")) for m in members.values()))
+            continue
+        hit = [t for t in mine if t.get("kind") != "paper" and t.get("traded") == tdate(x) and (t.get("ticker") or "") == tick(x) and t["type"] == side(x)]
+        if hit:
+            continue
+        same_day = [t for t in mine if t["disclosed"] == ddate(x) and t.get("kind") != "paper"]
+        if same_day:
+            docs = sorted({t["url"].rsplit("/", 1)[1][:-4] for t in same_day})
+            near = [t for t in mine if t.get("traded") == tdate(x) and t.get("kind") != "paper"]
+            print("  missed row -> our filings that day:", docs, "| our rows with the same trade date:", len(near),
+                  "| same date+ticker but different buy/sell:", any((t.get("ticker") or "") == tick(x) for t in near))
+
     print("\nRESULT (Bargo's most recent House trades vs ours):")
     for k, v in reasons.most_common():
         print(f"  {v:4d}  {k}" + (f"   filing IDs: {sorted(set(ids[k]))[:15]}" if k in ids else ""))
