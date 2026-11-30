@@ -130,6 +130,9 @@ class Directory:
             "since": int(terms[0]["start"][:4]),
             "until": None if cur else int(last_t["end"][:4]),
             "houseSince": int(house_terms[0]["start"][:4]) if house_terms else None,
+            "appointed": last_t["start"] if last_t.get("how") == "appointment" else None,
+            "termEnd": last_t["end"],
+            "nickname": n.get("nickname"), "first": n.get("first"),
             "committees": comm,
             "photo": f"https://unitedstates.github.io/images/congress/225x275/{bio}.jpg",
         }

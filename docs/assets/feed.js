@@ -49,7 +49,7 @@
   function match(t) {
     const m = C.byId[t.member];
     if (!m) return false;
-    if (t.kind === 'paper') return st.side === 'all' && st.min === 0 && C.ago(t.disclosed) < st.period && (st.chamber === 'all' || m.chamber === st.chamber) && (st.party === 'all' || m.party === st.party) && (!st.q || m.name.toLowerCase().includes(st.q));
+    if (t.kind === 'paper') return st.side === 'all' && st.min === 0 && C.ago(t.disclosed) < st.period && (st.chamber === 'all' || m.chamber === st.chamber) && (st.party === 'all' || m.party === st.party) && C.matchesQuery(st.q, m);
     if (st.chamber !== 'all' && m.chamber !== st.chamber) return false;
     if (st.party !== 'all' && m.party !== st.party) return false;
     if (st.side !== 'all' && t.type !== st.side) return false;
@@ -57,7 +57,7 @@
     if (!['stocks', 'all'].includes(st.asset) && t.asset !== st.asset) return false;
     if ((t.amountHi ?? Infinity) < st.min) return false;
     if (C.ago(t.disclosed) >= st.period) return false;
-    if (st.q && !(m.name + ' ' + (t.ticker || '') + ' ' + t.company).toLowerCase().includes(st.q)) return false;
+    if (!C.matchesQuery(st.q, m, t)) return false;
     return true;
   }
   function groups(list) {

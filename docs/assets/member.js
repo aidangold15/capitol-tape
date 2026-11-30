@@ -15,7 +15,11 @@
   $('#crumb').textContent = m.name;
 
   // ---- header ----
-  const served = m.until ? `In office ${m.since}–${m.until}` : `In office since ${m.since}`;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const my = (iso) => `${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
+  const served = m.until ? `In office ${m.since}–${m.until}`
+    : m.appointed ? `Appointed ${my(m.appointed)} · serving through ${my(m.termEnd).replace(/^\w+/, (x) => x.slice(0, 3))}`
+    : `In office since ${m.since}`;
   $('#mhead').innerHTML = `
     ${C.avatar(m, 128)}
     <div>
@@ -30,11 +34,17 @@
   const tick = {};
   for (const t of mine) if (t.ticker && t.asset === 'Stock') { (tick[t.ticker] = tick[t.ticker] || { t, b: 0, s: 0 }); t.type === 'Buy' ? tick[t.ticker].b++ : tick[t.ticker].s++; }
   const tops = Object.values(tick).sort((a, b) => (b.b + b.s) - (a.b + a.s));
-  const late = dated.filter((t) => t.days > 45).length;
+  const lateT = dated.filter((t) => t.days > 45), late = lateT.length;
+  const lateBy = {}; for (const t of lateT) (lateBy[t.url] = lateBy[t.url] || []).push(t);
+  const bigLate = Object.values(lateBy).sort((a, b) => b.length - a.length)[0];
+  const lateNote = bigLate && late >= 20 && bigLate.length / late >= 0.5 ? ` ${bigLate.length.toLocaleString('en-US')} of these were reported in a single filing on ${C.date(bigLate[0].disclosed, 'y')}.` : '';
   const first = mine.reduce((a, t) => (t.traded < a ? t.traded : a), '9999-12-31');            // first trade (timeline)
   const firstFiled = D.trades.filter((t) => t.member === m.id).reduce((a, t) => (t.disclosed < a ? t.disclosed : a), '9999-12-31');
   const nb = mine.filter((t) => t.type === 'Buy').length;
   const short = (co) => co.replace(/,?\s+(Inc|Corp|Co|Corporation|Company|Holdings|Platforms|Technologies|Group|Ltd|plc|N\.V|Class [A-C])\b.*$/i, '').replace(/[,.\s]+$/, '');
+  if (papers.length) {
+    $('#glance').insertAdjacentHTML('afterend', `<div class="paper-note"><span class="paper-tag"><i aria-hidden="true"></i></span><span><b>${papers.length} of ${C.plural(nFilings, 'filing')}</b> ${papers.length === 1 ? 'is' : 'are'} on paper and couldn’t be read, so the trades in ${papers.length === 1 ? 'it aren’t' : 'them aren’t'} counted here.</span><a href="#paper-filings">View originals</a></div>`);
+  }
   $('#glance').innerHTML = `<span class="glance-l">At a glance</span>${C.esc(nm)} has disclosed <b>${C.plural(mine.length, 'trade')}</b> in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? ` (${papers.length} of the filings ${papers.length === 1 ? 'was' : 'were'} on paper and ${papers.length === 1 ? 'isn’t' : 'aren’t'} counted in the trades)` : ''}, most often in ${tops.slice(0, 2).map((x) => short(x.t.company)).join(' and ')}. ${Math.round(nb / Math.max(1, mine.length) * 100)}% were buys. ${late ? `<b class="late">${late.toLocaleString('en-US')} ${late === 1 ? 'was' : 'were'} reported more than 45 days after the trade.</b>` : 'Every trade was reported within 45 days.'}`;
 
   // ---- stat cards ----
@@ -42,7 +52,7 @@
   $('#stats').innerHTML = [
     ['Trades disclosed', `${mine.length.toLocaleString('en-US')}`, `in ${C.plural(nFilings, 'filing')} since ${C.date(firstFiled, 'my')}${papers.length ? `, plus ${C.plural(papers.length, 'paper filing')}` : ''}`],
     [`Estimated value traded ${C.info(tot.tip)}`, `${C.money(tot.lo)}<small>to${tot.open ? ' over' : ''}</small> ${C.money(tot.hi)}`, 'the range for every trade, added up'],
-    ['Reported after 45 days', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade${dated.length < mine.length ? ` (${mine.length - dated.length} with unclear dates not counted)` : ''}`],
+    ['Reported after 45 days', `<span class="${late ? 'late' : ''}">${late.toLocaleString('en-US')}</span><small>of ${dated.length.toLocaleString('en-US')}</small>`, `reported more than 45 days after the trade.${lateNote}${dated.length < mine.length ? ` ${mine.length - dated.length} not counted (unclear date or outside term).` : ''}`],
     ['Most traded stock', tops[0] ? `<span class="tk" style="font-size:inherit">${tops[0].t.ticker}</span><small>${C.plural(tops[0].b + tops[0].s, 'trade')}</small>` : '—', tops[0] ? `${C.plural(tops[0].b, 'buy')} and ${C.plural(tops[0].s, 'sell')} of ${C.esc(short(tops[0].t.company))}` : 'no stock trades yet'],
   ].map(([l, v, s]) => `<div class="stat"><div class="stat-l">${l}</div><div class="stat-v">${v}</div><div class="stat-s">${s}</div></div>`).join('');
 
@@ -86,7 +96,7 @@
         <div data-l="Amount">${C.amount(t)}</div>
         <div data-l="Owner" data-tip="${C.esc('Owned by ' + C.OWNER[t.owner] + '.')}">${t.owner}</div>
         <div class="r" data-l="Days to report">${C.days(t)}</div></div>`;
-    }).join('') + (pp.length && rows.length <= st.shown ? `<div class="dsep"><span>Paper filings</span><span class="c3">scanned, not read automatically</span></div>` + pp.map((p) => `<div class="row paper-row"><div class="date" data-l="Reported"><span class="num">${C.date(p.disclosed, 'y')}</span></div><div class="full" style="grid-column: span 6"><span class="paper-tag"><i aria-hidden="true"></i><span>Paper filing · <a href="${C.esc(p.url)}" target="_blank" rel="noopener">view original ↗</a></span></span></div></div>`).join('') : '') || '<div class="empty">No trades match.</div>';
+    }).join('') + (pp.length ? `<div class="dsep" id="paper-filings"><span>Paper filings</span><span class="c3">scanned, not read automatically</span></div>` + pp.map((p) => `<div class="row paper-row"><div class="date" data-l="Reported"><span class="num">${C.date(p.disclosed, 'y')}</span></div><div class="full" style="grid-column: span 6"><span class="paper-tag"><i aria-hidden="true"></i><span>Paper filing · <a href="${C.esc(p.url)}" target="_blank" rel="noopener">view original ↗</a></span></span></div></div>`).join('') : '') || '<div class="empty">No trades match.</div>';
     $('#tmore').hidden = rows.length <= st.shown;
     $('#tmore').textContent = `Show ${Math.min(20, rows.length - st.shown)} more trades`;
   }
@@ -101,11 +111,11 @@
     const $ = C.$;
     document.title = 'Members · Capitol Tape';
     const list = [...C.D.members].sort((a, b) => (b.n || 0) - (a.n || 0));
-    $('main').innerHTML = `<div class="head"><div><h1>Members</h1><p class="lede">Every member of Congress with at least one disclosed trade since 2020, most active first.</p></div></div>
-      <div class="filters"><label class="search" style="margin:0;width:320px"><input id="mq" type="search" placeholder="Filter by name or state" aria-label="Filter members"></label><span class="count" id="mcount"></span></div>
+    $('main').innerHTML = `<div class="head"><div><h1>Members</h1><p class="lede">Every member of the House and Senate with at least one disclosed trade since 2020, most active first.</p></div></div>
+      <div class="filters"><label class="search" style="margin:0;width:320px"><input id="mq" type="search" placeholder="Filter by name, nickname or state (e.g. AL)" aria-label="Filter members"></label><span class="count" id="mcount"></span></div>
       <div class="members-grid" id="mlist"></div>`;
     const draw = (q) => {
-      const f = list.filter((m) => !q || (m.name + ' ' + (C.STATES[m.state] || '') + ' ' + m.state).toLowerCase().includes(q));
+      const f = list.filter((m) => C.matchesQuery(q, m));
       $('#mcount').textContent = C.plural(f.length, 'member');
       $('#mlist').innerHTML = f.map((m) => `<a class="mcard" href="member.html?id=${m.id}">${C.avatar(m, 44)}<div class="who-t"><span class="who-name">${C.title(m)} ${C.esc(m.name)}</span><span class="who-sub"><span class="party ${m.party}">${C.seat(m)}</span> · ${C.plural(m.n || 0, 'trade')}${m.until ? ' · Former' : ''}</span></div></a>`).join('');
     };

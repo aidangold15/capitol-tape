@@ -1,5 +1,5 @@
-name: Update House trades
-# Daily: download new House trade filings, read them, and publish the site data (docs/data).
+name: Update trades (House and Senate)
+# Daily: download new House and Senate trade filings, read them, and publish the site data (docs/data).
 on:
   schedule:
     - cron: "17 12 * * *"   # 12:17 UTC (7:17 am ET in winter)
@@ -26,6 +26,10 @@ jobs:
         run: python -m pipeline.fetch_house 2020
       - name: Read filings and match members
         run: python -m pipeline.build_house 2020
+      - name: Download new Senate filings
+        run: python -m pipeline.fetch_senate
+      - name: Read Senate filings and match senators
+        run: python -m pipeline.build_senate
       - name: Build site data
         run: python -m pipeline.site_data
       - name: Save downloaded filings

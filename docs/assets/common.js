@@ -92,9 +92,21 @@
   };
   function stock(t, size, opts = {}) {
     const name = t.ticker ? `<a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a>` : '';
-    const co = t.detail ? `${t.company} (${t.detail})` : t.company;
+    const co = (t.detail ? `${t.company} (${t.detail})` : t.company) || 'Asset not named in filing';
     const kind = t.asset !== 'Stock' ? `<span class="kind">${t.asset === 'Fund' ? 'Fund' : t.asset}</span>` : '';
+    if (!t.ticker) {
+      return `<div class="stock">${assetIcon(size || 28)}<div class="stock-t col"><span class="co noticker" title="${esc(co)}">${esc(co)}</span><span class="kind" data-tip="${esc('The filing names this asset but gives no ticker symbol (common for bonds, private companies, structured notes and some foreign shares).')}">No ticker in filing${opts.noKind || t.asset === 'Stock' ? '' : ' · ' + (t.asset === 'Fund' ? 'Fund' : t.asset)}</span></div></div>`;
+    }
     return `<div class="stock">${logo(t.ticker, size || 28)}<div class="stock-t">${name}<span class="co" title="${esc(co)}">${esc(co)}</span>${opts.noKind ? '' : kind}</div></div>`;
+  }
+  // Neutral icon for assets with no ticker: a simple document shape.
+  const assetIcon = (size) => `<span class="logo logo-${size} asset-ico" aria-hidden="true"><svg width="${Math.round(size * .5)}" height="${Math.round(size * .58)}" viewBox="0 0 12 14" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 1h6l3 3v9h-9z"/><path d="M3.5 6.5h5M3.5 9h5"/></svg></span>`;
+  // Search text for a member: name, official name, first name and nickname, state code and state name.
+  const memberHay = (m) => [m.name, m.officialName, m.first, m.nickname, m.state, STATES[m.state], m.chamber].filter(Boolean).join(' ').toLowerCase();
+  function matchesQuery(q, m, t) {
+    if (!q) return true;
+    if (/^[a-z]{2}$/.test(q) && STATES[q.toUpperCase()]) return m.state === q.toUpperCase() || (t && (t.ticker || '').toLowerCase() === q);
+    return (memberHay(m) + ' ' + (t ? ((t.ticker || '') + ' ' + (t.company || '')) : '')).toLowerCase().includes(q);
   }
   function who(m, size, opts = {}) {
     const sub = opts.sub != null ? opts.sub : `${m.chamber} · <span class="party ${m.party}">${seat(m)}</span>${m.until ? ' · Former' : ''}`;
@@ -142,7 +154,7 @@
     const page = document.body.dataset.page;
     const links = NAV.map(([k, h, l]) => `<a href="${h}" class="${k === page ? 'on' : ''}">${l}</a>`).join('');
     document.body.insertAdjacentHTML('afterbegin', `
-      <div class="mock">${window.SAMPLE ? 'Design mockup. Every member and trade shown here is made up.' : 'Early version: House filings from 2020 on. Senate trades are coming next.'}</div>
+      <div class="mock">${window.SAMPLE ? 'Design mockup. Every member and trade shown here is made up.' : 'House and Senate trade filings from 2020 on, updated daily.'}</div>
       <header class="top"><div class="top-in">
         <a class="brand" href="index.html"><span class="brand-mark"></span><span>Capitol Tape</span></a>
         <nav class="nav" aria-label="Main">${links}</nav>
@@ -314,6 +326,6 @@
   function onResize(fn) { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fn, 150); }); }
 
   window.CT = { D, DAY, TODAY, byId, ready, $, $$, esc, money, range, full, fullRange, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
-    step, meter, amount, rankStock, amended, isTrade, hasDays, sumRange, sideKey, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
+    step, meter, amount, rankStock, matchesQuery, memberHay, amended, isTrade, hasDays, sumRange, sideKey, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
   chrome();
 })();

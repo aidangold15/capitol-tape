@@ -19,6 +19,7 @@ from pathlib import Path
 import requests
 
 SRC = Path("data_cache/house")
+CHAMBERS = [("House", Path("data_cache/house")), ("Senate", Path("data_cache/senate"))]
 OUT = Path("docs/data")
 KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings", "outsideTerm"]
 
@@ -62,13 +63,21 @@ def logo_ok(ticker, cache):
 
 
 def main(check_logos=True):
-    trades = [t for t in json.loads((SRC / "trades.json").read_text()) if t.get("traded") and t.get("disclosed")]
-    members = json.loads((SRC / "members.json").read_text())
+    trades, members, paper_all, counts, chambers = [], {}, [], {}, []
+    for ch, src in CHAMBERS:
+        if not (src / "trades.json").exists():
+            continue
+        chambers.append(ch)
+        trades += [t for t in json.loads((src / "trades.json").read_text()) if t.get("traded") and t.get("disclosed")]
+        members.update(json.loads((src / "members.json").read_text()))
+        paper_all += [dict(p, chamber=ch) for p in json.loads((src / "paper.json").read_text())]
+        counts[ch] = json.loads((src / "report.json").read_text())["counts"]
     from pipeline.members import Directory
     d = Directory()
     for bio, m in members.items():   # refresh display names without re-reading every filing
         if bio in d.by_id:
             m["name"] = d.short_name(bio)
+            m.update({k: v for k, v in d.record(bio).items() if k in ("appointed", "termEnd", "nickname", "first", "officialName")})
     # Trades dated outside the member's time in that chamber (e.g. just before taking office): the 45-day
     # rule may not apply, so don't count days for them.
     for t in trades:
@@ -94,10 +103,10 @@ def main(check_logos=True):
     for tk, ts in by_t.items():
         safe = tk.replace("/", "_")
         (OUT / "t" / f"{safe}.json").write_text(json.dumps(ts, separators=(",", ":")))
-    paper = json.loads((SRC / "paper.json").read_text())
+    paper = paper_all
     paper_by_m = defaultdict(list)
     for p in sorted(paper, key=lambda p: p["filed"], reverse=True):
-        rec = {"kind": "paper", "member": p["member"], "disclosed": p["filed"], "url": p["url"], "id": "P" + p["docId"], "chamber": "House"}
+        rec = {"kind": "paper", "member": p["member"], "disclosed": p["filed"], "url": p["url"], "id": "P" + p["docId"], "chamber": p.get("chamber", "House")}
         paper_by_m[p["member"]].append(rec)
     for m, ps in paper_by_m.items():
         (OUT / "m" / f"{m}.json").write_text(json.dumps(by_m.get(m, []) + ps, separators=(",", ":")))
@@ -124,14 +133,13 @@ def main(check_logos=True):
     for bio, m in members.items():
         ts = by_m.get(bio, [])
         fil = {t["url"] for t in ts} | {p["url"] for p in paper_by_m.get(bio, [])}
-        mem[bio] = {**{k: m[k] for k in ("name", "chamber", "party", "state", "district", "since", "until", "committees")},
+        mem[bio] = {**{k: m.get(k) for k in ("name", "chamber", "party", "state", "district", "since", "until", "committees", "appointed", "termEnd", "nickname", "first", "officialName")},
                     "id": bio, "n": len(ts), "filings": len(fil), "paper": len(paper_by_m.get(bio, [])),
                     "last": max([t["disclosed"] for t in ts] + [p["disclosed"] for p in paper_by_m.get(bio, [])] or [None])}
     (OUT / "members.json").write_text(json.dumps(mem, separators=(",", ":")))
-    report = json.loads((SRC / "report.json").read_text())
     meta = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "today": today.isoformat(),
-            "chambers": ["House"], "from": "2020-01-01", "trades": len(trades), "members": len(mem),
-            "paperFilings": report["counts"].get("filings_paper", 0), "counts": report["counts"]}
+            "chambers": chambers, "from": "2020-01-01", "trades": len(trades), "members": len(mem),
+            "paperFilings": sum(c.get("filings_paper", 0) for c in counts.values()), "counts": counts}
     (OUT / "meta.json").write_text(json.dumps(meta))
     print(json.dumps(meta), "| recent:", len(recent), "| tickers:", len(tickers))
 
