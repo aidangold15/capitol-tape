@@ -20,7 +20,7 @@ import requests
 
 SRC = Path("data_cache/house")
 OUT = Path("docs/data")
-KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings"]
+KEEP = ["id", "member", "asset", "ticker", "company", "type", "owner", "amountLo", "amountHi", "traded", "disclosed", "days", "url", "chamber", "detail", "dateIssue", "partial", "amended", "filings", "outsideTerm"]
 
 
 SUFFIX = re.compile(r"(\s*[-,]?\s*(Class [A-C]\s*)?(Common Stock|Common Shares|Ordinary Shares|Common units?.*|American Depositary Shares.*|American Depository Shares.*|ADR|ADS|Sponsored ADR.*|New Common Stock|Common Sto?c?k?)\s*)+$", re.I)
@@ -69,6 +69,14 @@ def main(check_logos=True):
     for bio, m in members.items():   # refresh display names without re-reading every filing
         if bio in d.by_id:
             m["name"] = d.short_name(bio)
+    # Trades dated outside the member's time in that chamber (e.g. just before taking office): the 45-day
+    # rule may not apply, so don't count days for them.
+    for t in trades:
+        p = d.by_id.get(t["member"])
+        typ = "rep" if t.get("chamber", "House") == "House" else "sen"
+        if p and t.get("traded") and not any(x["type"] == typ and x["start"] <= t["traded"] <= x["end"] for x in p["terms"]):
+            t["outsideTerm"] = True
+            t["days"] = None
     today = date.today()
     trades.sort(key=lambda t: (t["disclosed"], t["id"]), reverse=True)
     if OUT.exists():

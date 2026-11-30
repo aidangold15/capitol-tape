@@ -111,6 +111,13 @@ def _clean(n, d, owner, ticker, asset, atype, typ, amount, comment):
     detail = asset[len(name):].strip() if kind in ("Option", "Bond") else ""
     name = re.sub(r"\s+-\s+(Common Stock|Ordinary Shares|Class [A-C] (Common )?(Stock|Shares)|Series [A-C] Common Stock).*$", "", name, flags=re.I).strip()
     tk = ticker.strip().upper()
+    if not tk or tk == "--":
+        # Some senators put the ticker in the asset name and leave the ticker box empty ("SMCI CALL", "NVDA").
+        m = re.match(r"^([A-Z]{1,5})\s+(CALL|PUT)S?\b", name) or re.fullmatch(r"([A-Z]{1,5})", name)
+        if m:
+            tk = m.group(1)
+            if m.re.pattern.startswith("^") and kind in ("Stock", "Other"):
+                kind, detail = "Option", name[len(tk):].strip().lower()
     lo, hi = _amount(amount)
     try:
         traded = datetime.strptime(d, "%m/%d/%Y").date().isoformat()

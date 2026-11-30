@@ -104,6 +104,7 @@
     return `<div class="rk">${logo(t.ticker, 32)}<div class="rk-t"><a class="tk" href="ticker.html?t=${t.ticker}">${t.ticker}</a><span class="co">${esc(t.company)}${sub ? ' · ' + sub : ''}</span></div></div>`;
   }
   function days(t) {
+    if (t.outsideTerm) return `<span class="c3" data-tip="${esc('This trade is dated outside the member’s time in office (for example, just before they took office), so the 45-day reporting rule may not apply. Not included in the 45-day counts.')}">Outside term</span>`;
     if (t.days == null) return `<span class="c3" data-tip="${esc("The trade date in this filing looks like a typo (for example, after the report date), so we can't count the days. Not included in the counts of trades reported after 45 days.")}">Date unclear</span>`;
     const cls = t.days > 45 ? 'late' : t.days >= 40 ? 'near' : '';
     const tip = t.days > 45 ? `Reported <b>${t.days} days</b> after the trade, which is more than 45 days after the trade. The STOCK Act asks for reports within 45 days.`
