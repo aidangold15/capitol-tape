@@ -28,7 +28,9 @@
       <div class="mline"><span class="party ${m.party}">${C.PARTY[m.party]}</span><span class="dot">·</span>${C.place(m)}<span class="dot">·</span>${served}</div>
       <div class="comms" aria-label="Committees">${m.committees.map((c, i) => `<span class="comm">${C.esc(c)}${m.subcommittees && m.subcommittees[i] ? `<span class="sub">${C.esc(m.subcommittees[i])}</span>` : ''}</span>`).join('')}</div>
     </div>
-    <div class="acts"><a class="btn" href="https://disclosures-clerk.house.gov/FinancialDisclosure" target="_blank" rel="noopener">Original filings ↗</a></div>`;
+    <div class="acts"><button class="btn" type="button" id="share" data-url="https://aidangold15.github.io/capitol-tape/m/${m.id}.html">Copy link</button> <a class="btn" href="${m.chamber === 'Senate' ? 'https://efdsearch.senate.gov/search/' : 'https://disclosures-clerk.house.gov/FinancialDisclosure'}" target="_blank" rel="noopener">Original filings ↗</a></div>`;
+  const sh = $('#share');
+  sh.addEventListener('click', async () => { try { await navigator.clipboard.writeText(sh.dataset.url); sh.textContent = 'Link copied'; } catch (e) { prompt('Copy this link:', sh.dataset.url); } setTimeout(() => (sh.textContent = 'Copy link'), 2000); });
 
   // ---- at a glance ----
   const tick = {};

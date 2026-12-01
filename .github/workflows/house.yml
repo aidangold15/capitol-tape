@@ -1,20 +1,25 @@
 name: Update trades (House and Senate)
-# Daily: download new House and Senate trade filings, read them, and publish the site data (docs/data).
+# Daily: download new House and Senate trade filings, read them, check the result, and publish the site data.
+# If anything fails, or the new data is broken or noticeably smaller, nothing is published (the site keeps
+# yesterday's data) and a GitHub issue is opened so Aidan gets an email.
 on:
   schedule:
     - cron: "17 12 * * *"   # 12:17 UTC (7:17 am ET in winter)
   workflow_dispatch:
 permissions:
   contents: write
+  issues: write
 concurrency: data-update
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
       - run: pip install -r requirements.txt
       - name: Restore downloaded filings
         uses: actions/cache/restore@v4
@@ -32,6 +37,13 @@ jobs:
         run: python -m pipeline.build_senate
       - name: Build site data
         run: python -m pipeline.site_data
+      - name: Check the new data before publishing
+        run: python scripts/guard_data.py
+      - name: Link-preview images
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          node scripts/og_images.js
       - name: Save downloaded filings
         if: always()
         uses: actions/cache/save@v4
@@ -40,7 +52,26 @@ jobs:
           key: house-${{ github.run_id }}
       - name: Publish
         run: |
-          git add docs/data
+          git add docs/data docs/m docs/og
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Update trades $(date -u +%F)"
           git push
+      - name: Close any open failure issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for n in $(gh issue list --state open --label update-failed --json number --jq '.[].number' 2>/dev/null); do
+            gh issue close "$n" --comment "Fixed: the update on $(date -u +%F) published successfully."
+          done
+      - name: Open an issue if anything failed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          WHY=$( [ -f guard_problems.txt ] && cat guard_problems.txt || echo "- A step failed (see the run log)." )
+          BODY=$(printf "The daily update on %s did not publish. The site is still showing the previous data.\n\n%s\n\nRun log: %s\n\nNothing needs doing if tomorrow's run succeeds." "$(date -u +%F)" "$WHY" "$RUN")
+          EXISTING=$(gh issue list --state open --label update-failed --json number --jq '.[0].number' 2>/dev/null || true)
+          gh label create update-failed --color B60205 --description "Daily data update failed" 2>/dev/null || true
+          if [ -n "$EXISTING" ]; then gh issue comment "$EXISTING" --body "$BODY"; else gh issue create --title "Daily update failed: $(date -u +%F)" --label update-failed --body "$BODY"; fi

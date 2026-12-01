@@ -2,3 +2,6 @@ data_cache/
 __pycache__/
 *.pyc
 .env
+guard_problems.txt
+node_modules/
+package-lock.json

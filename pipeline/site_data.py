@@ -62,6 +62,63 @@ def logo_ok(ticker, cache):
     return cache[ticker]
 
 
+SITE = "https://aidangold15.github.io/capitol-tape/"
+PHOTO = "https://unitedstates.github.io/images/congress/225x275/{}.jpg"
+
+
+def check_photos(mem, today):
+    """Weekly: is there an official photo for each member yet (unitedstates/images)? New members (e.g. a
+    recently appointed senator) get one a while after they start; the site shows initials until then."""
+    p = Path("data_cache/photos.json")
+    seen = json.loads(p.read_text()) if p.exists() else {}
+    week_ago = (today - timedelta(days=7)).isoformat()
+    for bio in mem:
+        e = seen.get(bio)
+        if not e or e["checked"] < week_ago:
+            try:
+                ok = requests.head(PHOTO.format(bio), timeout=20, allow_redirects=True).status_code == 200
+                seen[bio] = {"ok": ok, "checked": today.isoformat()}
+            except requests.RequestException:
+                pass
+        mem[bio]["photo"] = seen.get(bio, {}).get("ok", True)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(seen))
+
+
+def share_pages(mem):
+    """docs/m/{bioguide}.html: tiny pages with a member's own link preview (name, photo, trade count) that
+    send people straight on to the member page. Link previews can't run JavaScript, so they need these."""
+    import html
+    out = Path("docs/m")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    party = {"D": "D", "R": "R", "I": "I"}
+    for bio, m in mem.items():
+        title = ("Sen. " if m["chamber"] == "Senate" else "Rep. ") + m["name"]
+        desc = (f"{m['n']:,} stock trade{'s' if m['n'] != 1 else ''} disclosed by {title} ({party.get(m['party'], '')}-{m['state']}), "
+                f"from official STOCK Act filings. Free and non-commercial; not financial advice.")
+        e = lambda x: html.escape(x, quote=True)
+        target = f"../member.html?id={bio}"
+        (out / f"{bio}.html").write_text(f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)} · Capitol Tape</title>
+<meta name="description" content="{e(desc)}">
+<link rel="canonical" href="{SITE}m/{bio}.html">
+<link rel="icon" href="../brand/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../brand/apple-touch-icon.png">
+<meta property="og:type" content="profile"><meta property="og:site_name" content="Capitol Tape">
+<meta property="og:title" content="{e(title)} · Capitol Tape"><meta property="og:description" content="{e(desc)}">
+<meta property="og:url" content="{SITE}m/{bio}.html">
+<meta property="og:image" content="{SITE}og/m/{bio}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{e(title)} · Capitol Tape"><meta name="twitter:description" content="{e(desc)}"><meta name="twitter:image" content="{SITE}og/m/{bio}.jpg">
+<meta http-equiv="refresh" content="0; url={target}">
+</head><body style="background:#0b0e11;color:#eef1f4;font:16px system-ui,sans-serif;padding:24px">
+<p><a style="color:#d9b46a" href="{target}">{e(title)} on Capitol Tape</a></p>
+<script>location.replace({json.dumps(target)})</script>
+</body></html>
+""")
+
+
 def main(check_logos=True):
     trades, members, paper_all, counts, chambers = [], {}, [], {}, []
     for ch, src in CHAMBERS:
@@ -136,7 +193,9 @@ def main(check_logos=True):
         mem[bio] = {**{k: m.get(k) for k in ("name", "chamber", "party", "state", "district", "since", "until", "committees", "appointed", "termEnd", "nickname", "first", "officialName")},
                     "id": bio, "n": len(ts), "filings": len(fil), "paper": len(paper_by_m.get(bio, [])),
                     "last": max([t["disclosed"] for t in ts] + [p["disclosed"] for p in paper_by_m.get(bio, [])] or [None])}
+    check_photos(mem, today)
     (OUT / "members.json").write_text(json.dumps(mem, separators=(",", ":")))
+    share_pages(mem)
     meta = {"updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "today": today.isoformat(),
             "chambers": chambers, "from": "2020-01-01", "trades": len(trades), "members": len(mem),
             "paperFilings": sum(c.get("filings_paper", 0) for c in counts.values()), "counts": counts}

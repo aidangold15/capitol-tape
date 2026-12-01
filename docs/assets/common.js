@@ -60,7 +60,8 @@
   function avatar(m, size) {
     const ini = m.name.replace(/[^A-Za-z ]/g, '').split(' ').filter((w) => w && !/^(Jr|Sr|II|III|IV)$/.test(w)).map((w) => w[0]).filter((_, i, a) => i === 0 || i === a.length - 1).join('').slice(0, 2);
     const src = m.bioguide ? `https://unitedstates.github.io/images/congress/225x275/${m.bioguide}.jpg` : SIL;
-    return `<span class="av av-${size} p-${m.party}" title="${esc(PARTY[m.party])}"><span class="ini" style="font-size:${Math.round(size * .34)}px">${ini}</span><img src="${src}" alt="" decoding="async" ${imgAttrs()} ${ONLOAD}></span>`;
+    const img = m.photo === false ? '' : `<img src="${src}" alt="" decoding="async" ${imgAttrs()} ${ONLOAD}>`;   // no official photo yet: initials only
+    return `<span class="av av-${size} p-${m.party}" title="${esc(PARTY[m.party])}"><span class="ini" style="font-size:${Math.max(13, Math.round(size * .34))}px">${ini}</span>${img}</span>`;
   }
   const HUES = [210, 160, 30, 280, 350, 190, 120, 50, 240, 0];
   function logo(ticker, size) {
@@ -329,6 +330,13 @@
     const members = Object.values(mem || {}).map((m) => ({ ...m, bioguide: m.id, committees: (m.committees || []).map((c) => c.name), subcommittees: (m.committees || []).map((c) => c.subs[0] || null) }));
     const trades = [].concat(...rest.map((x) => x || []));
     setData({ today: (meta && meta.today) || new Date().toISOString().slice(0, 10), members, trades, meta, tickers: tks || {}, noLogo: Object.keys(tks || {}).filter((k) => !tks[k].logo) });
+    if (meta && meta.updated) {
+      const age = (Date.now() - Date.parse(meta.updated)) / DAY;
+      if (age > 2) {
+        const bar = $('.mock');
+        if (bar) { bar.classList.add('stale'); bar.textContent = `Heads up: this data was last updated ${Math.floor(age)} days ago (${new Date(meta.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}). The daily update may be delayed; newer filings may be missing.`; }
+      }
+    }
     const st = $('.stamp'); if (st && meta) st.innerHTML = `<i></i>Updated ${new Date(meta.updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
     return D;
   }
