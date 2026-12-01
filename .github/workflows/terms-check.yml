@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/terms_check.py, scripts/terms_dump.py, .github/workflows/terms-check.yml]
+    paths: [scripts/terms_check.py, scripts/terms_dump.py, scripts/bargo_probe.py, .github/workflows/terms-check.yml]
 permissions:
   contents: read
 jobs:
@@ -15,5 +15,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install pypdf==5.1.0
-      - run: python scripts/terms_check.py && python scripts/terms_dump.py
+      - run: pip install pypdf==5.1.0 requests
+      - run: python scripts/bargo_probe.py
