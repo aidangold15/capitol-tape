@@ -343,7 +343,16 @@
 
   function onResize(fn) { let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(fn, 150); }); }
 
-  window.CT = { D, DAY, TODAY, byId, ready, $, $$, esc, money, range, full, fullRange, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
+  // ---------- track record (behind a switch) ----------
+  const trackOn = () => !!((window.CT_CONFIG && window.CT_CONFIG.trackRecord) || /[?&]preview=track-record/.test(location.search));
+  const trCache = {};
+  const loadTR = (p) => (trCache[p] = trCache[p] || fetch('data/tr/' + p + '.json').then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const pct = (v, digits = 1) => (v == null ? '—' : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}%`);
+  function trBanner(synthetic) {
+    const bar = $('.mock');
+    if (bar && synthetic && !bar.classList.contains('stale')) { bar.classList.add('preview'); bar.textContent = 'Preview: the track record uses made-up prices while we find a price source we’re allowed to use. These are not real results.'; }
+  }
+  window.CT = { D, DAY, TODAY, byId, ready, trackOn, loadTR, pct, trBanner, $, $$, esc, money, range, full, fullRange, date, ago, agoText, seat, title, place, median, plural, verb, PARTY, OWNER, STATES,
     step, meter, amount, rankStock, matchesQuery, memberHay, amended, isTrade, hasDays, sumRange, sideKey, sizeLegend, avatar, logo, side, stock, who, days, info, tradeSentence, showTip, hideTip, chrome, timeline, daysChart, onResize };
   chrome();
 })();

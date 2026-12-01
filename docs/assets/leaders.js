@@ -23,5 +23,16 @@
   const fil = new Map();
   for (const t of D.trades) { if (!C.byId[t.member]) continue; const k = t.member + t.disclosed; if (!fil.has(k)) fil.set(k, { m: C.byId[t.member], d: t.disclosed, n: 0, late: 0 }); const f = fil.get(k); f.n++; if (t.days > 45) f.late++; }
   $('#b-latest').innerHTML = [...fil.values()].slice(0, 8).map((f) => `<a class="mcard" href="member.html?id=${f.m.id}">${C.avatar(f.m, 44)}<div class="who-t"><span class="who-name">${C.title(f.m)} ${C.esc(f.m.name)}</span><span class="who-sub">${C.plural(f.n, 'trade')} · filed ${C.date(f.d)}${f.late ? ` · <span class="late">${f.late} late</span>` : ''}</span></div></a>`).join('');
+  // ---- track record boards (behind the switch) ----
+  if (C.trackOn()) C.loadTR('leaders').then((L) => {
+    if (!L || !L.members || !L.members.length) return;
+    C.trBanner(L.synthetic);
+    const rows = L.members.filter((x) => C.byId[x.member]);
+    const li = (x, i) => `<li><span class="rank">${i + 1}</span><div class="grow">${C.who(C.byId[x.member], 36)}</div><span class="lbar"><i style="width:${x.rate}%"></i></span><span class="val"><b>${Math.round(x.rate)}%</b>of ${x.n} buys</span></li>`;
+    const board = (title, sub, list) => `<section class="board"><div class="sec-head"><div><h2>${title}${L.synthetic ? ' <span class="badge preview">Preview · made-up prices</span>' : ''}</h2><p class="sec-sub">${sub}</p></div></div><ol class="list">${list.map(li).join('')}</ol></section>`;
+    const sub = `Share of stock buys that beat the S&P 500 over the next 6 months, from the trade date. Members with at least ${L.minBuys} buys old enough to measure. ${C.info('Every trade counts the same (amounts are ranges). Past results don’t predict future ones. Not financial advice.')}`;
+    const html = board('Best track record', sub, rows.slice(0, 8)) + board('Worst track record', sub, rows.slice(-8).reverse());
+    document.querySelector('.boards').insertAdjacentHTML('afterbegin', html);
+  });
   });
 })();

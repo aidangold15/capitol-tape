@@ -107,15 +107,17 @@
         <div>${C.side(t)}</div>
         <div data-l="Amount">${C.amount(t)}</div>
         <div data-l="Owner" data-tip="${C.esc('Owned by ' + C.OWNER[t.owner] + '.')}">${t.owner}</div>
-        <div class="r" data-l="Days to report">${C.days(t)}</div></div>`;
+        <div class="r" data-l="Days to report">${C.days(t)}</div>${C.trCells ? C.trCells(t) : ''}</div>`;
     }).join('') + (pp.length ? `<div class="dsep" id="paper-filings"><span>Paper filings</span><span class="c3">scanned, not read automatically</span></div>` + pp.map((p) => `<div class="row paper-row"><div class="date" data-l="Reported"><span class="num">${C.date(p.disclosed, 'y')}</span></div><div class="full" style="grid-column: span 6"><span class="paper-tag"><i aria-hidden="true"></i><span>Paper filing · <a href="${C.esc(p.url)}" target="_blank" rel="noopener">view original ↗</a></span></span></div></div>`).join('') : '') || '<div class="empty">No trades match.</div>';
     $('#tmore').hidden = rows.length <= st.shown;
     $('#tmore').textContent = `Show ${Math.min(20, rows.length - st.shown)} more trades`;
   }
   $('#tmore').addEventListener('click', () => { st.shown += 20; table(); });
   table();
+  window.CT_REDRAW_TABLE = table;   // the track-record add-on redraws the table once its numbers load
 
   C.onResize(() => { drawTl(); drawDays(); });
+  if (C.trackOn() && window.CT_TRACK) window.CT_TRACK(m, mine);
   });
 
   // Members index: shown when no member is picked.

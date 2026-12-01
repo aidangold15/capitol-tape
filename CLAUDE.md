@@ -38,3 +38,9 @@ A static site on GitHub Pages (`docs/` on `main`) tracking STOCK Act trade discl
 - vs-S&P 500 / returns: REMOVED from the site (Aidan, Nov 30). Old preview code lives on branch `preview-vs-sp500` only. Nothing about returns on the live site.
 - Logos: ON. logoapi.sh `/ticker/{T}.svg?shape=square` on a white tile; initials tile when logoapi only has a wide wordmark (X-Logo-Kind: wordmark → list `noLogo`) or the image fails.
 - Stock pages: TradingView Advanced Chart widget (range 12M / 60M, "Charts by TradingView" credit) with our trade timeline directly underneath on the same date range.
+
+## Track record (branch `track-record`, OFF)
+- Built behind a switch: `docs/assets/config.js` → `trackRecord: false`. Preview any page with `?preview=track-record`.
+- `pipeline/track_record.py` writes `docs/data/tr/{bioguide}.json` + `tr/leaders.json` (derived % only, never prices). Today it uses `SyntheticPrices` (made-up) and marks data `synthetic`, which shows a "made-up prices" banner.
+- To go live: add a real price class with the same `close(ticker, date)` / `has(ticker)` methods, run it in the daily workflow after site_data, and set `trackRecord: true`. Only once Aidan has approved a source whose terms allow showing derived returns publicly.
+- Rules: equal-weight per trade; stocks with tickers only (options, bonds, funds excluded and counted); hide if < 10 measurable trades; leaderboards need ≥ 20 buys measurable at 6 months; both trade-date and report-date versions; spouse/joint/child trades labelled.

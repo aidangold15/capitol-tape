@@ -372,3 +372,23 @@ a.tk:hover, a:hover > .tk { color: var(--brass); }
 .paper-note a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
 .mock.stale { background: #2a1d0b; color: #f3c77e; border-bottom-color: #5c4416; font-weight: 500; }
+
+/* ---------- track record ---------- */
+.mock.preview { background: #1a1609; color: var(--brass); font-weight: 500; }
+.tr-ctl { display: flex; gap: 10px; flex-wrap: wrap; }
+.tr-head { font-size: 19px; line-height: 1.5; color: var(--text); margin: 4px 0 6px; max-width: 900px; }
+.tr-head b { font-weight: 600; }
+.tr-basis { color: var(--text-3); font-size: 14px; margin: 0 0 16px; }
+.tr-lists { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 16px; }
+.tr-lists h3 { font-size: 15px; color: var(--text-2); font-weight: 500; margin-bottom: 4px; }
+.pct { font: 600 15px var(--mono); white-space: nowrap; color: var(--text); }
+.pct.dn { color: var(--text-2); }
+.owner-chip { flex: none; font-size: 13px; color: var(--text-2); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 6px; }
+#track .list li { gap: 10px; }
+.tr-notes { margin-top: 18px; color: var(--text-3); font-size: 14px; line-height: 1.6; }
+.tr-notes li { margin-bottom: 4px; }
+.tr-empty { padding: 22px 24px; border-radius: 10px; background: var(--surface); color: var(--text-2); }
+.tr-empty b { color: var(--text); display: block; font-size: 17px; margin-bottom: 4px; }
+.trades-rows.with-tr .row, .trades-grid.with-tr { grid-template-columns: 104px 120px minmax(200px, 1fr) 96px 140px 68px 92px 92px 92px; }
+@media (max-width: 1180px) { .trades-rows.with-tr .row, .trades-grid.with-tr { grid-template-columns: 96px 110px minmax(180px, 1fr) 92px 130px 64px 84px 84px 84px; } }
+@media (max-width: 900px) { .tr-lists { grid-template-columns: minmax(0, 1fr); } .rows.trades-rows.with-tr .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
